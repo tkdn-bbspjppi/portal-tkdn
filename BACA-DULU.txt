@@ -1,0 +1,30 @@
+PORTAL SERTIFIKASI TKDN (PROTOTIPE)
+
+Struktur
+  index.html        portal: dasbor, penugasan, jadwal, agenda, daftar hadir
+  apps/ba           aplikasi Berita Acara Anda
+  apps/lhv          aplikasi LHV Anda
+  apps/qc           aplikasi QC Anda
+  apps/monitoring   Code.gs dan index.html monitoring Anda (tidak diubah)
+  apps/theme        warna dan huruf bersama (hanya tampilan)
+  apps/gas-shim.js  tiruan Apps Script untuk prototipe (WA tidak terkirim)
+  apps/bridge.js    mengisi otomatis dan memisahkan draf per pekerjaan
+
+Menjalankan (butuh internet; jangan klik dua kali index.html)
+  Windows: klik dua kali Jalankan-Portal.bat. Browser terbuka di http://localhost:8000
+           Biarkan jendela hitam terbuka selama memakai portal.
+  Alternatif: unggah seluruh isi folder ke GitHub Pages.
+
+Perubahan pada kode aplikasi Anda
+  - tiap index.html aplikasi: tambah satu baris <script src="../bridge.js">
+  - apps/lhv/app.jsx: tombol "Mulai Laporan Baru" tetap berada pada pekerjaan yang sama
+
+Monitoring
+  - Data monitoring prototipe tersimpan di browser, BUKAN di Google Sheet Anda.
+  - Login manual (bila logout): admin / contoh.
+
+Batasan prototipe
+  - Data hanya tersimpan di satu peramban. Peran bukan login.
+  - File Word/PDF/Excel yang dihasilkan tidak disimpan di portal.
+  - Jangan memakai data perusahaan yang sebenarnya.
+  - Tombol "Ambil Nomor Otomatis" pada BA memakai server penomoran asli (ada konfirmasi).

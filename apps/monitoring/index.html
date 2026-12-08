@@ -1,0 +1,2405 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <title>Sistem TKDN</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0"></script>
+
+  <style>
+    body { background-color: #f0f2f5; font-family: 'Segoe UI', sans-serif; overflow-x: hidden; }
+    #login-screen { height: 100vh; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%); }
+    .login-card { width: 100%; max-width: 450px; padding: 3rem; border-radius: 15px; background: white; box-shadow: 0 10px 25px rgba(0,0,0,0.3); }
+    .logo-login { max-height: 120px; width: auto; margin-bottom: 25px; display: block; margin-left: auto; margin-right: auto; }
+    .header-main { background: linear-gradient(90deg, #1e3c72 0%, #2a5298 100%); color: white; padding: 10px 30px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+    .logo-header { height: 55px; width: auto; margin-right: 15px; background: white; padding: 5px; border-radius: 8px; }
+    .left-sidebar { background: white; border-radius: 10px; padding: 20px; box-shadow: 2px 5px 15px rgba(0,0,0,0.05); position: sticky; top: 20px; height: fit-content; }
+    .nav-pills .nav-link { text-align: left; color: #555; font-weight: 600; padding: 12px 20px; margin-bottom: 5px; }
+    .nav-pills .nav-link.active { background-color: #1e3c72; color: white; }
+    .hidden { display: none !important; }
+    .view-switch { cursor: pointer; padding: 10px; border-radius: 5px; text-align: center; border: 1px solid #ddd; margin-bottom: 5px; transition: 0.3s; }
+    .view-switch.active { background-color: #1e3c72; color: white; border-color: #1e3c72; font-weight: bold; }
+    .view-switch:hover:not(.active) { background-color: #f8f9fa; }
+    .counter-card { border: none; border-radius: 12px; color: white; height: 110px; position: relative; overflow: hidden; cursor: pointer; transition: transform 0.2s, box-shadow 0.2s; }
+    .counter-card:hover { transform: translateY(-5px); box-shadow: 0 5px 15px rgba(0,0,0,0.2); }
+    .counter-card i { position: absolute; right: -10px; bottom: -10px; font-size: 4.5rem; opacity: 0.2; transform: rotate(-15deg); }
+    .counter-card h3 { font-size: 2.2rem; font-weight: 800; margin: 0; }
+    .counter-card.active-card { border: 3px solid rgba(255,255,255,0.8); transform: scale(1.02); box-shadow: 0 0 15px rgba(0,0,0,0.3); }
+    .bg-blue { background: linear-gradient(45deg, #4099ff, #73b4ff); }
+    .bg-orange { background: linear-gradient(45deg, #FFB64D, #ffcb80); }
+    .bg-red { background: linear-gradient(45deg, #FF5370, #ff869a); }
+    .bg-green { background: linear-gradient(45deg, #2ed8b6, #59e0c5); }
+    .bg-dark-grad { background: linear-gradient(45deg, #434343, #000000); }
+    
+    .chart-box { height: 250px; width: 100%; position: relative; }
+    .progress-thin { height: 8px; border-radius: 4px; background-color: #e9ecef; }
+    .progress-bar-custom { background: linear-gradient(90deg, #1e3c72 0%, #2a5298 100%); border-radius: 4px; }
+    .btn-update-shortcut { transition: all 0.2s; }
+    .btn-update-shortcut:hover { transform: scale(1.1); }
+    .note-box { max-height: 200px; overflow-y: auto; background: #f8f9fa; border: 1px solid #dee2e6; padding: 10px; border-radius: 5px; font-size: 0.85rem; white-space: pre-wrap; font-family: monospace; }
+    
+    .pagination-container { display: flex; justify-content: space-between; align-items: center; padding: 10px 15px; background: #fff; border-top: 1px solid #dee2e6; }
+    .btn-page { border: 1px solid #dee2e6; background: white; color: #1e3c72; padding: 5px 10px; border-radius: 5px; margin: 0 2px; cursor: pointer; transition: 0.2s; }
+    .btn-page:hover { background: #f0f2f5; }
+    .btn-page.active { background: #1e3c72; color: white; border-color: #1e3c72; }
+    .btn-page:disabled { color: #ccc; cursor: not-allowed; }
+
+    .badge-jenis { font-size: 0.7rem; font-weight: 600; padding: 4px 8px; border-radius: 4px; display: inline-block; margin-top: 4px; }
+    .bd-barang { background-color: #e3f2fd; color: #1565c0; border: 1px solid #bbdefb; }
+    .bd-jasa { background-color: #fff3e0; color: #ef6c00; border: 1px solid #ffe0b2; }
+    .bd-gabung { background-color: #ffebee; color: #c62828; border: 1px solid #ffcdd2; }
+    .bd-brain { background-color: #e0f2f1; color: #00695c; border: 1px solid #b2dfdb; }
+    .bd-bmp { background-color: #f3e5f5; color: #6a1b9a; border: 1px solid #e1bee7; }
+    .bd-plus { background-color: #e8eaf6; color: #283593; border: 1px solid #c5cae9; }
+  </style>
+</head>
+<body>
+
+  
+  <div id="app-screen"> 
+    <div class="header-main d-flex justify-content-between align-items-center">
+      <div class="d-flex align-items-center">
+        <img src="https://bbspjppi.kemenperin.go.id/images/J5f4NAb6CvQGjZdIOc3kiqFrPTztS7Lh.png" class="logo-header" alt="Logo" onerror="this.src='https://upload.wikimedia.org/wikipedia/commons/e/e1/Logo_Kementerian_Perindustrian_Republik_Indonesia.png'">
+        <div>
+           <h5 class="mb-0 fw-bold">Sistem Monitoring TKDN</h5>
+           <small id="userInfoSection" class="hidden" style="opacity:0.9">Halo, <span id="userNameDisplay" class="fw-bold text-warning"></span> (<span id="userRoleDisplay"></span>)</small>
+        </div>
+      </div>
+      <div>
+        <button id="btnLoginPojok" class="btn btn-sm btn-warning fw-bold shadow-sm" onclick="bukaModalLogin()"><i class="fas fa-sign-in-alt me-1"></i> Login Petugas</button>
+        
+        <span id="userMenuSection" class="hidden">
+           <button class="btn btn-sm btn-outline-light me-2" onclick="openPassModal()"><i class="fas fa-key me-1"></i> Pass</button>
+           <button class="btn btn-sm btn-light text-primary fw-bold" onclick="doLogout()"><i class="fas fa-sign-out-alt me-1"></i> Logout</button>
+        </span>
+      </div>
+      </div>
+
+    <div class="container-fluid p-4">
+      <div class="row">
+        <div class="col-lg-3 col-md-4 mb-4">
+          <div class="left-sidebar">
+            <h6 class="text-muted text-uppercase small fw-bold mb-3">Menu</h6>
+            <div class="nav flex-column nav-pills">
+              <button class="nav-link active" data-bs-toggle="pill" data-bs-target="#tab-dash" onclick="loadData()"><i class="fas fa-home me-2"></i> Dashboard</button>
+              <button class="nav-link hidden" id="btnInputProyek" data-bs-toggle="pill" data-bs-target="#tab-input"><i class="fas fa-plus-circle me-2"></i> Input Proyek</button>
+              <button class="nav-link hidden" id="btnPenawaran" data-bs-toggle="pill" data-bs-target="#tab-penawaran" onclick="loadPenawaran()"><i class="fas fa-file-invoice-dollar me-2"></i> Data Penawaran</button>
+              <button class="nav-link hidden" id="btnUpdateProgres" data-bs-toggle="pill" data-bs-target="#tab-update" onclick="loadProjectOptions()"><i class="fas fa-tasks me-2"></i> Update Progress</button>
+              <button class="nav-link hidden" id="btnBeban" data-bs-toggle="pill" data-bs-target="#tab-beban" onclick="loadBeban()"><i class="fas fa-users-cog me-2"></i> Beban Verifikator</button>
+            </div>
+            <hr>
+            <div id="viewToggleSection" class="hidden"> 
+              <h6 class="text-muted text-uppercase small fw-bold mb-2">Mode Tampilan</h6>
+              <div class="view-switch active" id="viewVerif" onclick="switchView('verif')"><i class="fas fa-user-edit me-2"></i>Verifikasi Saya</div>
+              <div class="view-switch" id="viewQC" onclick="switchView('qc')"><i class="fas fa-clipboard-check me-2"></i>Tugas QC Saya</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-lg-9 col-md-8">
+          <div class="tab-content">
+            <div class="tab-pane fade show active" id="tab-dash">
+              <div class="row row-cols-1 row-cols-md-5 g-3 mb-4">
+                <div class="col"><div class="card counter-card bg-blue active-card" id="cardTotal" onclick="filterCard('TOTAL')"><div class="card-body"><h6 class="text-uppercase small">Total Masuk</h6><h3 id="cTotal">0</h3><i class="fas fa-folder-open"></i></div></div></div>
+                <div class="col"><div class="card counter-card bg-orange" id="cardProses" onclick="filterCard('PROSES')"><div class="card-body"><h6 class="text-uppercase small">Proses (Aman)</h6><h3 id="cProses">0</h3><i class="fas fa-running"></i></div></div></div>
+                <div class="col"><div class="card counter-card bg-red" id="cardPending" onclick="filterCard('PENDING')"><div class="card-body"><h6 class="text-uppercase small">Perlu Atensi</h6><h3 id="cPending">0</h3><i class="fas fa-exclamation-circle"></i></div></div></div>
+                <div class="col"><div class="card counter-card bg-green" id="cardSelesai" onclick="filterCard('SELESAI')"><div class="card-body"><h6 class="text-uppercase small">Selesai</h6><h3 id="cDone">0</h3><i class="fas fa-check-circle"></i></div></div></div>
+                <div class="col"><div class="card counter-card bg-dark-grad" id="cardDitolak" onclick="filterCard('DITOLAK')"><div class="card-body"><h6 class="text-uppercase small">Ditolak</h6><h3 id="cRej">0</h3><i class="fas fa-ban"></i></div></div></div>
+              </div>
+              
+              <div class="card shadow-sm border-0 mb-3">
+                 <div class="card-body p-2 d-flex align-items-center">
+                    <span class="me-2 fw-bold text-muted small"><i class="fas fa-chart-pie me-1"></i>Pilih Grafik:</span>
+                    <select class="form-select form-select-sm w-auto fw-bold text-primary" id="chartSelector" onchange="renderCharts()">
+                        <option value="main">Default (Timeline & Funnel)</option>
+                        <option value="proporsi_selesai">Proporsi Pekerjaan Selesai (Pie Chart)</option>
+                        <option value="reg_detail">Analisis Detail: Status & Kepatuhan SLA</option>
+                        <option value="reg_duration">Analisis Detail: Rata-rata Durasi (Per Jenis)</option>
+                        <option value="jenis">Analisis Jenis TKDN (Total)</option>
+                        <option value="peraturan">Sebaran Peraturan (Pie Chart)</option>
+                        <option value="trend">Tren Ketepatan Waktu (%)</option>
+                        <option value="penundaan_klien">Analisis Penundaan di Perusahaan (Klien)</option>
+                        <option value="durasi_tahapan">Bottleneck: Durasi Terlama per Tahapan (ref. SK 139/2026)</option>
+                    </select>
+                 </div>
+              </div>
+              <div id="chartContainer" class="row g-3 mb-3"></div> 
+
+              <div class="card shadow-sm border-0">
+                <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                  <h6 class="mb-0 fw-bold text-primary" id="tableTitle">Daftar Pekerjaan</h6>
+                  <div class="d-flex">
+                     <button class="btn btn-sm btn-outline-success me-2" onclick="downloadCSV()"><i class="fas fa-file-csv me-1"></i> Download CSV</button>
+                     <input type="text" class="form-control form-control-sm" id="search" placeholder="Cari..." onkeyup="handleSearch()" style="width: 200px;">
+                  </div>
+                </div>
+                <div class="card-body p-0">
+                  <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0" style="font-size:0.85rem">
+                      <thead class="bg-light"><tr><th class="ps-3 text-center" style="width:5%">No</th><th style="width:30%">Info Proyek & Progress</th><th style="width:35%">Status Monitoring</th><th>Timeline</th><th class="text-end pe-3">Aksi</th></tr></thead>
+                      <tbody id="tblBody"></tbody>
+                    </table>
+                  </div>
+                  <div id="paginationControls" class="pagination-container hidden"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="tab-pane fade" id="tab-input">
+               <div class="card shadow-sm border-0"><div class="card-body p-4">
+                <h5 class="text-primary mb-3">Input Proyek Baru (Admin)</h5>
+                <form onsubmit="handleInput(event)">
+                  <div class="row g-3">
+                     <div class="col-md-4"><label class="fw-bold small">ID Proyek</label><input type="text" class="form-control" name="idProyek" required></div>
+                     <div class="col-md-4"><label class="fw-bold small">Tgl Masuk</label><input type="date" class="form-control" name="tglMasuk" required></div>
+                     
+                     <div class="col-md-4">
+                         <label class="fw-bold small">Jenis</label>
+                         <select class="form-select" name="jenisTkdn" id="inpJenis" onchange="toggleInputFields()">
+                             <option>TKDN Barang</option>
+                             <option>TKDN Jasa Industri</option>
+                             <option>TKDN Gabungan Barang dan Jasa</option>
+                             <option>TKDN Barang + Brainware</option>
+                             <option>Brainware</option>
+                             <option>BMP</option>
+                         </select>
+                     </div>
+                     
+                     <div class="col-md-6"><label class="fw-bold small">Perusahaan</label><input type="text" class="form-control" name="namaPerusahaan" required></div>
+                     
+                     <div class="col-md-6" id="colProduk"><label class="fw-bold small">Produk</label><input type="text" class="form-control" name="produk"></div>
+                     <div class="col-md-4" id="colTipe"><label class="fw-bold small">Tipe/Varian</label><input type="text" class="form-control" name="tipe"></div>
+                     <div class="col-md-4"><label class="fw-bold small">KBLI</label><input type="text" class="form-control" name="kbli"></div>
+                     <div class="col-md-4" id="colHS"><label class="fw-bold small">Kode HS</label><input type="text" class="form-control" name="kodeHS"></div>
+                     
+                     <div class="col-md-12"><label class="fw-bold small">Peraturan (Dasar Hitung)</label><select class="form-select" name="peraturan" id="ddReg"><option>Loading...</option></select></div>
+                  </div>
+                  <div class="mt-3 bg-light p-2 rounded">
+                    <label class="fw-bold small text-muted d-block mb-1">Cek Kelengkapan Dokumen:</label>
+                    <input type="checkbox" name="kelengkapanDokumen" value="Surat"> Surat 
+                    <input type="checkbox" name="kelengkapanDokumen" value="NIB" class="ms-2"> NIB 
+                    <input type="checkbox" name="kelengkapanDokumen" value="Akta" class="ms-2"> Akta
+                    <input type="checkbox" name="kelengkapanDokumen" value="KBLI Sesuai" class="ms-2"> KBLI Sesuai
+                  </div>
+                  <button class="btn btn-primary w-100 mt-3">Simpan Data & Lanjut Verifikasi Admin</button>
+                </form>
+               </div></div>
+            </div>
+
+            <div class="tab-pane fade" id="tab-update">
+               <div class="card shadow-sm border-0"><div class="card-body p-4">
+                <h5 class="text-success mb-3">Update Progress</h5>
+                <form onsubmit="event.preventDefault(); handleUpdate(event);">
+                  <input type="hidden" name="currentUser" id="updUser">
+                  <div class="mb-3"><label class="fw-bold small">Pilih Proyek</label><select class="form-select" id="ddProyek" name="pilihIdProyek" required onchange="updateStageOptions()"></select></div>
+                  <div class="row g-3">
+                    <div class="col-md-6"><label class="fw-bold small">Tahapan Selanjutnya</label><select class="form-select" name="tahapanUpdate" id="ddStatus" onchange="toggleFormUI()" required><option disabled selected>-- Pilih --</option></select></div>
+                    <div class="col-md-6"><label class="fw-bold small">Tgl Realisasi</label><input type="date" class="form-control" name="tglRealisasi" required></div>
+                  </div>
+                  <div id="boxAssign" class="p-3 mt-3 bg-white border border-primary rounded hidden">
+                    <h6 class="text-primary small fw-bold">Penunjukan Tim (Oleh Admin)</h6>
+                    <div class="row g-2">
+                      <div class="col-6"><label class="small text-muted">Verifikator</label><select class="form-select" name="verifikatorBaru" id="inpVerifDropdown" onchange="updateQCOptions()"><option value="" disabled selected>-- Pilih --</option></select></div>
+                      <div class="col-6"><label class="small text-muted">QC</label><select class="form-select" name="qcBaru" id="inpQCDropdown"><option value="" disabled selected>-- Pilih --</option></select></div>
+                    </div>
+                  </div>
+                  <div id="boxFinal" class="p-3 mt-3 bg-light border rounded hidden">
+                    <h6 class="text-success small fw-bold">Data Sertifikat</h6>
+                    <div class="row g-2">
+                        <div class="col-6"><input type="text" class="form-control" name="noSertifikat" placeholder="No Sertifikat"></div>
+                        <div class="col-6"><input type="text" class="form-control" name="nilaiAkhir" placeholder="Nilai % (Gunakan Koma)" oninput="this.value = this.value.replace('.', ',').replace(/[^0-9,]/g, '')"></div>
+                    </div>
+                  </div>
+                  <div id="boxJeda" class="mt-3 p-3 bg-white border border-warning rounded hidden">
+                    <h6 class="text-warning small fw-bold"><i class="fas fa-stopwatch"></i> Start / Stop SLA - Menunggu Kelengkapan Dokumen Perusahaan</h6>
+                    <p class="text-muted" style="font-size:0.7rem; margin-bottom:10px;">Tekan <b>STOP</b> saat LVI menunggu perusahaan melengkapi dokumen/data dukung (tanpa mengembalikan atau menolak permohonan di SIINas). Tekan <b>START</b> setelah dokumen dinyatakan lengkap. Selama STOP, waktu TIDAK dihitung sebagai SLA LVI. Tidak berkaitan dengan tahapan yang dipilih di atas, aksi ini langsung tersimpan beserta alasan dan riwayatnya.</p>
+                    <div id="jedaStatusBadge" class="mb-2 small"></div>
+                    <button type="button" class="btn btn-sm w-100" id="btnToggleJeda" onclick="toggleJedaSLAClick()">-</button>
+                    <div class="mt-3">
+                      <div class="small fw-bold text-muted mb-1"><i class="fas fa-history"></i> Riwayat Stop/Start SLA proyek ini</div>
+                      <div id="jedaRiwayat" class="small text-muted">-</div>
+                    </div>
+                  </div>
+                  <div class="mt-3"><label class="fw-bold small">Catatan (Penting untuk Penolakan/Revisi)</label><textarea class="form-control" name="keterangan" rows="3" placeholder="Tulis catatan..."></textarea></div>
+                  <div class="mt-3 p-3 bg-light border border-danger border-opacity-25 rounded">
+                    <h6 class="text-danger small fw-bold"><i class="fas fa-stopwatch"></i> Koreksi SLA Perusahaan (Opsional)</h6>
+                    <p class="text-muted" style="font-size:0.7rem; margin-bottom:10px;">Argo otomatis jalan saat status "Dikembalikan" dan otomatis terakumulasi saat status lanjut. Gunakan kolom ini HANYA jika ingin merevisi angka.</p>
+                    <div class="row g-2">
+                      <div class="col-6"><label class="small fw-bold text-muted">Total Hari Pending</label><input type="number" class="form-control form-control-sm" name="akumulasiPendingManual" id="updAkumulasiPending" placeholder="0"></div>
+                      <div class="col-6"><label class="small fw-bold text-muted">Tgl Mulai Pending Saat Ini</label><input type="date" class="form-control form-control-sm" name="tglMulaiPendingManual" id="updTglMulaiPending"></div>
+                    </div>
+                  </div>
+                  <button class="btn btn-success w-100 mt-3">Simpan Update</button>
+                </form>
+               </div></div>
+            </div>
+
+<div class="tab-pane fade" id="tab-beban">
+  <div class="row row-cols-1 row-cols-md-4 g-3 mb-3">
+    <div class="col"><div class="card bg-primary text-white border-0 p-3 shadow-sm"><div class="small text-white-50">Jumlah Verifikator</div><h3 class="mb-0 fw-bold" id="bbJmlVerif">0</h3></div></div>
+    <div class="col"><div class="card bg-warning text-dark border-0 p-3 shadow-sm"><div class="small">Pekerjaan Sedang Berjalan</div><h3 class="mb-0 fw-bold" id="bbTotAktif">0</h3></div></div>
+    <div class="col"><div class="card bg-info text-dark border-0 p-3 shadow-sm"><div class="small">Sedang Verifikasi Lapangan</div><h3 class="mb-0 fw-bold" id="bbTotVerlap">0</h3></div></div>
+    <div class="col"><div class="card bg-secondary text-white border-0 p-3 shadow-sm"><div class="small text-white-50">Belum Ditunjuk Verifikator</div><h3 class="mb-0 fw-bold" id="bbBelum">0</h3></div></div>
+  </div>
+
+  <div class="card shadow-sm border-0 mb-3">
+    <div class="card-body p-3">
+      <h6 class="fw-bold text-primary mb-2"><i class="fas fa-chart-bar me-1"></i> Perbandingan Beban per Verifikator</h6>
+      <div id="bbChartWrap" style="position:relative; width:100%; height:250px;"><canvas id="chBeban"></canvas></div>
+    </div>
+  </div>
+
+  <div class="card shadow-sm border-0">
+    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <h6 class="mb-0 fw-bold text-primary"><i class="fas fa-users-cog me-2"></i>Beban Kerja Verifikator</h6>
+      <div class="d-flex align-items-center gap-2">
+        <span class="small text-muted fw-bold">Pekerjaan selesai tahun:</span>
+        <select id="bebanTahun" class="form-select form-select-sm w-auto" onchange="renderBeban()"><option value="SEMUA">Semua Tahun</option></select>
+      </div>
+    </div>
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0" style="font-size:0.85rem">
+          <thead class="bg-light">
+            <tr>
+              <th class="ps-3 text-center" style="width:5%">No</th>
+              <th style="width:18%">Verifikator</th>
+              <th class="text-center">Sedang Dikerjakan</th>
+              <th style="width:35%">Perusahaan di Verifikasi Lapangan</th>
+              <th class="text-center">Perlu Atensi</th>
+              <th class="text-center">Selesai</th>
+              <th class="text-center pe-3">Detail</th>
+            </tr>
+          </thead>
+          <tbody id="tblBeban"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="card-footer bg-white small text-muted">
+      "Sedang dikerjakan" = pekerjaan belum selesai/ditolak yang verifikatornya sudah ditunjuk. "Perlu atensi" = status SLA Warning atau Overdue.
+      Klik tombol detail untuk melihat seluruh pekerjaan (aktif dan selesai) milik verifikator tersebut.
+    </div>
+  </div>
+</div>
+
+<div class="tab-pane fade" id="tab-penawaran">
+  
+  <div class="row g-3 mb-4">
+    <div class="col-md-4">
+      <div class="card bg-primary text-white border-0 p-3 h-100 shadow-sm">
+        <h6 class="small text-white-50 mb-1"><i class="fas fa-file-invoice-dollar me-1"></i> Total Potensi Penerimaan</h6>
+        <h3 id="kpPotensi" class="mb-0 fw-bold">Rp 0</h3>
+        <small id="kpHakPotensi" class="text-white-50 mt-2 d-block border-top border-light pt-2" style="font-size:0.75rem">BBSPJPPI: Rp 0</small>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="card bg-success text-white border-0 p-3 h-100 shadow-sm">
+        <h6 class="small text-white-50 mb-1"><i class="fas fa-hand-holding-usd me-1"></i> Total Penerimaan Real-time</h6>
+        <h3 id="kpTerima" class="mb-0 fw-bold">Rp 0</h3>
+        <small id="kpHakTerima" class="text-white-50 mt-2 d-block border-top border-light pt-2" style="font-size:0.75rem">BBSPJPPI: Rp 0</small>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="card shadow-sm border-0 h-100 p-3">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <h6 class="text-center small fw-bold text-muted mb-0">Grafik</h6>
+          <div class="d-flex gap-1">
+            <select id="selChartJenis" class="form-select form-select-sm bg-light" onchange="renderRekapKeuangan()" style="width: auto; font-size:0.7rem; cursor:pointer;">
+              <option value="net">Hak BBSPJPPI</option>
+              <option value="gross">Gross (Kotor)</option>
+            </select>
+            <select id="selChartUang" class="form-select form-select-sm bg-light" onchange="renderRekapKeuangan()" style="width: auto; font-size:0.7rem; cursor:pointer;">
+              <option value="bulanan">Tahun Ini</option>
+              <option value="tahunan">Tahunan</option>
+            </select>
+          </div>
+        </div>
+        <div id="chartWrapper" style="height: 120px; width: 100%; position: relative;">
+          <canvas id="chartKeuangan"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card shadow-sm border-0 mb-4">
+    <div class="card-header bg-white py-3"><h6 class="mb-0 fw-bold text-primary"><i class="fas fa-plus-circle me-2"></i>Buat Penawaran Baru</h6></div>
+    <div class="card-body bg-light">
+      <form onsubmit="handleInputPenawaran(event)">
+        <div class="row g-3">
+          <div class="col-md-3">
+            <label class="fw-bold small mb-1">No Penawaran</label>
+            <input type="text" name="noPenawaran" class="form-control form-control-sm" required>
+          </div>
+          <div class="col-md-4">
+            <label class="fw-bold small mb-1">Nama Perusahaan</label>
+            <input type="text" name="namaPerusahaan" class="form-control form-control-sm" required>
+          </div>
+          <div class="col-md-2">
+            <label class="fw-bold small mb-1">Sumber Klien</label>
+            <select name="sumberKlien" class="form-select form-select-sm" required>
+              <option value="BBSPJPPI">Mandiri (100%)</option>
+              <option value="BBLM">KSO BBLM (Hak 40%)</option>
+              <option value="BBKB">KSO BBKB (Hak 40%)</option>
+            </select>
+          </div>
+          <div class="col-md-3">
+            <label class="fw-bold small mb-1">Jenis TKDN</label>
+            <select name="jenisTkdn" class="form-select form-select-sm" required>
+              <option>TKDN Barang</option><option>TKDN Jasa Industri</option><option>TKDN Gabungan</option><option>Barang + Brainware</option><option>Brainware</option><option>BMP</option>
+            </select>
+          </div>
+
+          <div class="col-md-1">
+            <label class="fw-bold small mb-1">Jml Pdk</label>
+            <input type="number" name="jmlProduk" class="form-control form-control-sm" required>
+          </div>
+          <div class="col-md-2">
+            <label class="fw-bold small mb-1">Tgl Penawaran</label>
+            <input type="date" name="tglPenawaran" class="form-control form-control-sm" required>
+          </div>
+          <div class="col-md-3">
+            <label class="fw-bold small mb-1">Harga Penawaran (Rp)</label>
+            <input type="text" name="hargaPenawaran" class="form-control form-control-sm text-primary fw-bold" oninput="cekNominal(this, 'bantuHarga')" required placeholder="Misal: 15.000.000">
+            <small id="bantuHarga" class="text-danger fw-bold d-block mt-1" style="font-size:0.75rem; min-height: 15px;"></small>
+          </div>
+          <div class="col-md-4">
+            <label class="fw-bold small mb-1">Keterangan</label>
+            <input type="text" name="keterangan" class="form-control form-control-sm" placeholder="Opsional...">
+          </div>
+          <div class="col-md-2">
+            <label class="d-block mb-1">&nbsp;</label>
+            <button type="submit" class="btn btn-primary btn-sm w-100 fw-bold"><i class="fas fa-save me-1"></i> Simpan</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+  
+  <div class="card shadow-sm border-0">
+    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <h6 class="mb-0 fw-bold text-success"><i class="fas fa-list me-2"></i>Daftar Penawaran & Pembayaran</h6>
+      <div class="d-flex flex-wrap gap-2 align-items-center">
+        <input type="text" id="cariTeks" class="form-control form-control-sm" placeholder="Cari PT, No Penawaran..." onkeyup="terapkanFilter()" style="max-width: 200px;">
+        <div class="input-group input-group-sm" style="width: auto;">
+          <span class="input-group-text bg-light fw-bold" style="font-size:0.7rem;">Dari</span>
+          <input type="date" id="cariTglAwal" class="form-control" onchange="terapkanFilter()">
+          <span class="input-group-text bg-light fw-bold" style="font-size:0.7rem;">S/d</span>
+          <input type="date" id="cariTglAkhir" class="form-control" onchange="terapkanFilter()">
+        </div>
+        <button class="btn btn-sm btn-outline-danger" onclick="resetFilter()" title="Reset Filter"><i class="fas fa-sync-alt"></i></button>
+      </div>
+    </div>
+    
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0" style="font-size: 0.85rem;">
+          <thead class="bg-light">
+            <tr>
+              <th class="ps-3 py-3 text-center" style="width:5%">No</th>
+              <th style="width:25%">Detail Penawaran</th>
+              <th>Info Sertifikasi</th>
+              <th class="text-end">Rincian Harga (Rp)</th>
+              <th class="text-end">Diterima (Rp)</th>
+              <th class="text-center">Status Pembayaran</th>
+              <th class="text-center pe-3">Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="tblPenawaran"></tbody>
+        </table>
+      </div>
+      <div id="pagPenawaran" class="pagination-container hidden"></div>
+    </div>
+  </div>
+</div>
+       
+  <div class="modal fade" id="modalDet" tabindex="-1"><div class="modal-dialog modal-lg"><div class="modal-content"><div class="modal-header"><h5 class="modal-title">Detail & Catatan</h5><button class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body" id="detContent"></div></div></div></div>
+  <div class="modal fade" id="modalPass" tabindex="-1"><div class="modal-dialog"><div class="modal-content"><div class="modal-header"><h5 class="modal-title">Ganti Password</h5><button class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body"><form onsubmit="handlePass(event)"><input type="password" id="pOld" class="form-control mb-2" placeholder="Password Lama" required><input type="password" id="pNew" class="form-control mb-2" placeholder="Password Baru" required><button class="btn btn-warning w-100">Simpan</button></form></div></div></div></div>
+
+  <div class="modal fade" id="modalLogin" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 shadow-lg">
+        <div class="modal-header bg-primary text-white border-0">
+          <h5 class="modal-title fw-bold"><i class="fas fa-user-lock me-2"></i>Login Petugas</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body p-4 text-center">
+          <img src="https://bbspjppi.kemenperin.go.id/images/J5f4NAb6CvQGjZdIOc3kiqFrPTztS7Lh.png" class="mb-4" style="height: 150px; object-fit: contain;" alt="Logo" onerror="this.src='https://upload.wikimedia.org/wikipedia/commons/e/e1/Logo_Kementerian_Perindustrian_Republik_Indonesia.png'">
+          
+          <form onsubmit="handleLogin(event)" class="text-start">
+            <div class="form-floating mb-3"><input type="text" class="form-control" id="u" placeholder="User" required><label>Username</label></div>
+            <div class="input-group mb-4"><input type="password" class="form-control" id="p" placeholder="Password" required><span class="input-group-text bg-white cursor-pointer" onclick="togglePass()"><i class="fas fa-eye text-secondary" id="eyeIcon"></i></span></div>
+            <button type="submit" class="btn btn-primary w-100 py-3 fw-bold">MASUK</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+  <script>
+    Chart.register(ChartDataLabels);
+
+    let USER=null, DATA=[], FILT=[], CURRENT_SUBSET=[]; 
+    let activeCharts = [];
+    let currentView = 'verif'; 
+    let currentPage = 1;
+    const itemsPerPage = 25; 
+
+    let MASTER_VERIF = [];
+    let MASTER_QC_QUALIFIED = [];
+    const STAGE_ORDER = ["Dikembalikan (Admin)", "Verifikasi Admin", "Dikembalikan ke Perusahaan", "Perusahaan Kirim Dokumen", "Verifikasi Lapangan", "Pembuatan LHV", "Review QC", "Revisi LHV", "Kirim LVI", "Kirim P4DN", "Sertifikat Terbit"];
+
+  // 1. Fungsi untuk membuka pop-up login
+    function bukaModalLogin() {
+        new bootstrap.Modal(document.getElementById('modalLogin')).show();
+    }
+
+    // Fungsi 2: Menerapkan tampilan saat sukses masuk
+    function terapkanSesiLogin(u) {
+        USER = u; 
+        
+        // Tutup Modal Login jika sedang terbuka
+        let modalEl = document.getElementById('modalLogin');
+        if(modalEl) {
+            let modalInstance = bootstrap.Modal.getInstance(modalEl);
+            if(modalInstance) modalInstance.hide();
+        }
+
+        // Tampilkan Identitas & Tombol Logout, Sembunyikan Tombol Login Petugas
+        document.getElementById("userInfoSection").classList.remove("hidden");
+        document.getElementById("userMenuSection").classList.remove("hidden");
+        document.getElementById("btnLoginPojok").classList.add("hidden");
+        
+        document.getElementById("userNameDisplay").innerText = u.nama; 
+        document.getElementById("userRoleDisplay").innerText = u.role; 
+        document.getElementById("updUser").value = u.nama; 
+        
+        // Buka Kunci Menu Sesuai Role
+        if(document.getElementById("btnUpdateProgres")) document.getElementById("btnUpdateProgres").classList.remove("hidden");
+        if(document.getElementById("btnBeban")) document.getElementById("btnBeban").classList.remove("hidden");
+
+        if(u.role === "Admin") { 
+            if(document.getElementById("btnInputProyek")) document.getElementById("btnInputProyek").classList.remove("hidden"); 
+            if(document.getElementById("btnPenawaran")) document.getElementById("btnPenawaran").classList.remove("hidden");
+            if(document.getElementById("viewToggleSection")) document.getElementById("viewToggleSection").classList.add("hidden"); 
+        } else { 
+            if(document.getElementById("viewToggleSection")) document.getElementById("viewToggleSection").classList.remove("hidden"); 
+        } 
+        
+        loadMaster(); 
+        
+        setTimeout(() => {
+            let tabTerakhir = localStorage.getItem("tab_aktif_tkdn");
+            let tombolTab;
+            if(tabTerakhir) tombolTab = document.querySelector(`button[data-bs-target="${tabTerakhir}"]`);
+            if(tombolTab && !tombolTab.classList.contains("hidden")) tombolTab.click(); 
+            else document.querySelector('button[data-bs-target="#tab-dash"]').click();
+        }, 100);
+    }
+
+    // Fungsi 3: Proses Logout
+    function doLogout() { 
+        localStorage.removeItem("sesi_tkdn"); 
+        localStorage.removeItem("tab_aktif_tkdn"); 
+        USER=null; DATA=[];
+        
+        // Reset UI ke mode Tamu
+        document.getElementById("userInfoSection").classList.add("hidden");
+        document.getElementById("userMenuSection").classList.add("hidden");
+        document.getElementById("btnLoginPojok").classList.remove("hidden");
+        
+        if(document.getElementById("btnInputProyek")) document.getElementById("btnInputProyek").classList.add("hidden");
+        if(document.getElementById("btnPenawaran")) document.getElementById("btnPenawaran").classList.add("hidden");
+        if(document.getElementById("btnUpdateProgres")) document.getElementById("btnUpdateProgres").classList.add("hidden");
+        if(document.getElementById("btnBeban")) document.getElementById("btnBeban").classList.add("hidden");
+        if(document.getElementById("viewToggleSection")) document.getElementById("viewToggleSection").classList.add("hidden");
+        
+        location.reload(); // Refresh halaman agar kembali bersih sebagai tamu
+    }
+    function loadData(){ google.script.run.withSuccessHandler(procData).getDataDashboard(); }
+    function procData(d){ DATA=d; filterData(); }
+    function switchView(v){ currentView=v; document.getElementById("viewVerif").classList.toggle("active", v==='verif'); document.getElementById("viewQC").classList.toggle("active", v==='qc'); filterData(); }
+    
+    function filterData() { 
+      // Jika USER null (Tamu) atau Admin, tampilkan semua data
+      if (!USER || USER.role === "Admin") {
+          FILT = DATA; 
+      }
+      else { 
+        if(currentView==='verif') FILT = DATA.filter(r => r.verifikator.toLowerCase()===USER.nama.toLowerCase()); 
+        else FILT = DATA.filter(r => r.qcName.toLowerCase()===USER.nama.toLowerCase()); 
+      } 
+      renderKPI(FILT); renderCharts(); updateDD(FILT); filterCard('TOTAL'); 
+    }
+
+    // --- FUNGSI LOGIN & TOGGLE PASSWORD ---
+    function handleLogin(e) {
+        e.preventDefault(); // <--- INI KODE AJAIB PENANGKAL LAYAR PUTIH
+        
+        let u = document.getElementById("u").value;
+        let p = document.getElementById("p").value;
+        
+        let btn = e.target.querySelector("button");
+        let btnLama = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Mengecek...';
+
+        google.script.run
+            .withSuccessHandler(function(userData) {
+                btn.disabled = false;
+                btn.innerHTML = btnLama;
+                Swal.fire({
+                    title: "Berhasil!", 
+                    text: "Selamat datang, " + userData.nama, 
+                    icon: "success",
+                    timer: 1500,
+                    showConfirmButton: false
+                });
+                terapkanSesiLogin(userData); // Tembus ke sistem!
+            })
+            .withFailureHandler(function(err) {
+                btn.disabled = false;
+                btn.innerHTML = btnLama;
+                Swal.fire("Gagal Masuk", err.message, "error");
+            })
+            .loginUser(u, p);
+    }
+
+    // Fungsi untuk memunculkan/menyembunyikan password (icon mata)
+    function togglePass() {
+        let inputPass = document.getElementById("p");
+        let icon = document.getElementById("eyeIcon");
+        if (inputPass.type === "password") {
+            inputPass.type = "text";
+            icon.classList.remove("fa-eye");
+            icon.classList.add("fa-eye-slash");
+        } else {
+            inputPass.type = "password";
+            icon.classList.remove("fa-eye-slash");
+            icon.classList.add("fa-eye");
+        }
+    }
+    // -------------------------------------
+
+    function handleSearch() {
+        const q = document.getElementById("search").value.toLowerCase();
+        let targetData = FILT;
+        const searchResult = targetData.filter(r => 
+            r.perusahaan.toLowerCase().includes(q) || 
+            r.produk.toLowerCase().includes(q) || 
+            r.id.toLowerCase().includes(q)
+        );
+        currentPage = 1;
+        CURRENT_SUBSET = searchResult;
+        renderTable(CURRENT_SUBSET);
+    }
+    
+    function toggleInputFields() {
+        const jenis = document.getElementById("inpJenis").value;
+        const colProduk = document.getElementById("colProduk");
+        const colTipe = document.getElementById("colTipe");
+        const colHS = document.getElementById("colHS");
+
+        if (jenis === "BMP" || jenis === "Brainware") {
+            colProduk.classList.add("hidden");
+            colTipe.classList.add("hidden");
+            colHS.classList.add("hidden");
+            colProduk.querySelector("input").value = "";
+            colTipe.querySelector("input").value = "";
+            colHS.querySelector("input").value = "";
+        } else {
+            colProduk.classList.remove("hidden");
+            colTipe.classList.remove("hidden");
+            colHS.classList.remove("hidden");
+        }
+    }
+
+    function isBarangType(type) {
+        return type === "TKDN Barang" || type === "TKDN Barang + Brainware";
+    }
+    
+    function parseDate(dateStr) {
+        if (!dateStr || dateStr === "-" || dateStr === "") return null;
+        let date = new Date(dateStr);
+        if (!isNaN(date.getTime())) return date;
+        if (typeof dateStr === 'string' && dateStr.includes('/')) {
+            const parts = dateStr.split('/');
+            if(parts.length === 3) return new Date(`${parts[2]}-${parts[1]}-${parts[0]}`);
+        }
+        return null;
+    }
+
+    function getExpiryHtml(tglSertif) {
+        const date = parseDate(tglSertif);
+        if (!date) return "";
+        let expDate = new Date(date); expDate.setFullYear(expDate.getFullYear() + 5);
+        let today = new Date(); let diffTime = expDate - today; let diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+        const fmtExp = `${String(expDate.getDate()).padStart(2,'0')}/${String(expDate.getMonth()+1).padStart(2,'0')}/${expDate.getFullYear()}`;
+        if (diffDays < 0) return `<div class="mt-1"><span class="badge bg-danger">EXPIRED: ${fmtExp}</span></div>`;
+        else if (diffDays < 180) return `<div class="mt-1"><span class="badge bg-warning text-dark">Expiring Soon: ${fmtExp}</span></div>`;
+        else return `<div class="text-secondary small mt-1" style="font-size:0.75rem">Valid s.d: ${fmtExp}</div>`;
+    }
+
+    function renderCharts() { 
+      activeCharts.forEach(c => c.destroy()); activeCharts = []; 
+      const container = document.getElementById("chartContainer"); container.innerHTML = ""; 
+      const mode = document.getElementById("chartSelector").value; 
+      let d = FILT; 
+      
+      const commonOptions = {
+          maintainAspectRatio: false, 
+          plugins: { 
+              legend: { position:'bottom' },
+              datalabels: {
+                  color: 'white',
+                  font: { weight: 'bold', size: 11 },
+                  formatter: (value) => { return value > 0 ? value : ''; }
+              }
+          }
+      };
+
+      if (mode === 'main') { 
+        container.innerHTML = `
+          <div class="col-md-4 mb-3"><div class="card h-100 p-2 shadow-sm border-0"><h6 class="text-center small text-muted">1. SLA (Proses Berjalan)</h6><div class="chart-box" style="height:200px"><canvas id="chSLA"></canvas></div></div></div>
+          <div class="col-md-4 mb-3"><div class="card h-100 p-2 shadow-sm border-0"><h6 class="text-center small text-muted">2. SLA (Proyek Selesai)</h6><div class="chart-box" style="height:200px"><canvas id="chSLADone"></canvas></div></div></div>
+          <div class="col-md-4 mb-3"><div class="card h-100 p-2 shadow-sm border-0"><h6 class="text-center small text-muted">3. Outcome (Hasil)</h6><div class="chart-box" style="height:200px"><canvas id="chOut"></canvas></div></div></div>
+          <div class="col-12"><div class="card h-100 p-3 shadow-sm border-0"><h6 class="text-center small text-muted mb-3">4. Funnel (Sebaran Posisi Dokumen)</h6><div class="chart-box" style="height:250px"><canvas id="chFun"></canvas></div></div></div>
+        `;
+        
+        let sla = {AMAN:0, WARNING:0, OVERDUE:0};
+        let slaDone = {AMAN:0, OVERDUE:0}; 
+        let out = {SELESAI:0, DITOLAK:0, PROSES:0};
+        let fun = {};
+        STAGE_ORDER.forEach(s => fun[s] = 0); 
+
+        d.forEach(r => {
+           // 1. Hitung SLA BERJALAN
+           if(r.grandStatus !== "SELESAI" && r.grandStatus !== "DITOLAK" && r.grandStatus !== "PAUSED" && r.sla !== "SELESAI") { 
+               sla[r.grandStatus] = (sla[r.grandStatus]||0) + 1; 
+           }
+           
+           // 2. Hitung SLA SELESAI & OUTCOME
+           if(r.sla === "SELESAI") {
+               out.SELESAI++; 
+               if(r.grandStatus === "AMAN" || r.grandStatus === "OVERDUE") {
+                   slaDone[r.grandStatus] = (slaDone[r.grandStatus]||0) + 1;
+               }
+           } 
+           else if(r.sla === "DITOLAK") out.DITOLAK++; 
+           else out.PROSES++;
+           
+           // 3. Hitung FUNNEL
+           if(fun[r.tahapan] !== undefined) fun[r.tahapan]++;
+           else fun[r.tahapan] = (fun[r.tahapan]||0) + 1;
+        });
+
+        let funLabels = []; let funData = []; let funColors = [];
+        const palette = ['#1e3c72', '#2a5298', '#4099ff', '#73b4ff', '#2ed8b6', '#59e0c5', '#FFB64D', '#FF5370'];
+        let colorIdx = 0;
+        STAGE_ORDER.forEach((stage) => {
+            if(fun[stage] > 0) {
+                funLabels.push(stage); funData.push(fun[stage]); funColors.push(palette[colorIdx % palette.length]); colorIdx++;
+            }
+        });
+
+        // Tampilkan Grafiknya
+        activeCharts.push(createChart("chSLA", "doughnut", [sla.AMAN, sla.WARNING, sla.OVERDUE], ['Aman','Warning','Overdue'], ['#2ed8b6','#FFB64D','#FF5370'], (i)=>filterByChart('SLA',i), commonOptions));
+        activeCharts.push(createChart("chSLADone", "doughnut", [slaDone.AMAN, slaDone.OVERDUE], ['Tepat Waktu','Terlambat'], ['#2ed8b6','#FF5370'], (i)=>filterByChart('SLA_DONE',i), commonOptions));
+        activeCharts.push(createChart("chOut", "pie", [out.SELESAI, out.DITOLAK, out.PROSES], ['Selesai','Ditolak','Proses'], ['#2ed8b6','#FF5370','#4099ff'], null, commonOptions));
+        
+        activeCharts.push(new Chart(document.getElementById("chFun"), {
+            type: 'bar',
+            data: { labels: funLabels, datasets: [{ label: 'Jumlah', data: funData, backgroundColor: funColors, borderRadius: 4, barPercentage: 0.7 }] },
+            options: {
+                indexAxis: 'y', maintainAspectRatio: false,
+                scales: { x: { display: false, grid: { display: false } }, y: { grid: { display: false }, ticks: { autoSkip: false, font: { size: 11 } } } },
+                plugins: { legend: { display: false }, datalabels: { anchor: 'end', align: 'end', color: '#333', font: { weight: 'bold' }, formatter: (value) => value } }
+            }
+        }));
+      }
+      else if (mode === 'proporsi_selesai') {
+         container.innerHTML = `<div class="col-md-6 offset-md-3"><div class="card h-100 p-2 shadow-sm border-0"><h6 class="text-center small text-muted">Proporsi Pekerjaan Selesai (Angka & %)</h6><div class="chart-box"><canvas id="chProporsi"></canvas></div></div></div>`;
+         
+         let cats = { "TKDN Barang": 0, "TKDN Jasa Industri": 0, "TKDN Gabungan Barang dan Jasa": 0, "TKDN Barang + Brainware": 0, "Brainware": 0, "BMP": 0 };
+         let totalSelesai = 0;
+         d.forEach(r => { if(r.sla === "SELESAI" && cats.hasOwnProperty(r.jenis)) { cats[r.jenis]++; totalSelesai++; } });
+         
+         let pLabels = []; let pData = []; let pColors = [];
+         const colorMap = { "TKDN Barang": "#4099ff", "TKDN Jasa Industri": "#FFB64D", "TKDN Gabungan Barang dan Jasa": "#FF5370", "TKDN Barang + Brainware": "#536dfe", "Brainware": "#2ed8b6", "BMP": "#a389d4" };
+         
+         Object.keys(cats).forEach(key => { if(cats[key] > 0) { pLabels.push(key); pData.push(cats[key]); pColors.push(colorMap[key]); } });
+         
+         activeCharts.push(new Chart(document.getElementById("chProporsi"), {
+             type: 'pie', data: { labels: pLabels, datasets: [{ data: pData, backgroundColor: pColors }] },
+             options: { maintainAspectRatio: false, plugins: { legend: { position: 'bottom' }, datalabels: { color: 'white', font: { weight: 'bold', size: 11 }, formatter: (value, ctx) => { let percentage = ((value / totalSelesai) * 100).toFixed(1); return `${value} (${percentage}%)`; } } } }
+         }));
+      }
+      else if (mode === 'reg_detail') {
+          let dataBarang = d.filter(r => isBarangType(r.jenis));
+          let dataNonBarang = d.filter(r => !isBarangType(r.jenis));
+          let regStats = {};
+          dataBarang.forEach(r => {
+             let reg = r.peraturan || "Lainnya";
+             if(!regStats[reg]) regStats[reg] = {AMAN:0, WARNING:0, OVERDUE:0};
+             if(r.grandStatus === "AMAN") regStats[reg].AMAN++;
+             else if(r.grandStatus === "WARNING") regStats[reg].WARNING++;
+             else if(r.grandStatus === "OVERDUE") regStats[reg].OVERDUE++;
+          });
+          
+          let html = `<div class="col-12"><h6 class="fw-bold text-primary mb-3">1. Detail SLA: Peraturan (Khusus Barang)</h6></div>`;
+          let regKeys = Object.keys(regStats);
+          regKeys.forEach((key, idx) => {
+              html += `<div class="col-md-3 mb-2"><div class="card h-100 shadow-sm border-0"><div class="card-header bg-light py-2 px-3 border-0"><small class="fw-bold text-dark d-block text-truncate" title="${key}">${key}</small></div><div class="card-body p-1"><div class="chart-box" style="height:150px"><canvas id="pieReg_${idx}"></canvas></div></div></div></div>`;
+          });
+          html += `<div class="col-12 mt-4"><h6 class="fw-bold text-primary mb-3">2. Perbandingan Kepatuhan SLA (%) - Barang</h6></div><div class="col-12"><div class="card h-100 p-3 shadow-sm border-0"><div class="chart-box" style="height:280px"><canvas id="barCompSLA"></canvas></div></div></div>`;
+          if(dataNonBarang.length > 0) {
+             html += `<div class="col-12 mt-4"><h6 class="fw-bold text-secondary mb-3">3. Analisis Non-Barang (Dihitung Tersendiri)</h6></div><div class="col-md-6"><div class="card h-100 p-3 shadow-sm border-0"><h6 class="text-center small">Status SLA Non-Barang</h6><div class="chart-box" style="height:200px"><canvas id="pieNonBarang"></canvas></div></div></div>`;
+          }
+          container.innerHTML = html;
+          regKeys.forEach((key, idx) => {
+              let s = regStats[key]; let total = s.AMAN + s.WARNING + s.OVERDUE;
+              if(total > 0) {
+                 activeCharts.push(new Chart(document.getElementById(`pieReg_${idx}`), {
+                    type: 'pie', data: { labels: ['Aman', 'Warning', 'Overdue'], datasets: [{ data: [s.AMAN, s.WARNING, s.OVERDUE], backgroundColor: ['#2ed8b6', '#FFB64D', '#FF5370'] }] },
+                    options: { maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: {size: 9} } }, datalabels: { color: 'white', font: { weight: 'bold', size: 10 }, formatter: (v)=>v>0?v:'' } } }
+                 }));
+              }
+          });
+          let compLabels = []; let compPct = [];
+          regKeys.forEach(key => {
+              let s = regStats[key]; let total = s.AMAN + s.WARNING + s.OVERDUE; let pct = total > 0 ? Math.round((s.AMAN / total) * 100) : 0;
+              compLabels.push(key); compPct.push(pct);
+          });
+          activeCharts.push(new Chart(document.getElementById("barCompSLA"), {
+              type: 'bar',
+              data: { labels: compLabels, datasets: [{ label: '% Aman', data: compPct, backgroundColor: '#2ed8b6', borderRadius: 4 }] },
+              options: { indexAxis: 'y', maintainAspectRatio: false, scales: { x: { max: 100 }, y: { grid: {display:false}, ticks: { font: {size: 9} } } }, plugins: { legend: { display: false }, datalabels: { anchor:'end', align:'end', color:'#333', formatter:(v)=>v+'%' } } }
+          }));
+          if(dataNonBarang.length > 0) {
+              let nbStats = {AMAN:0, WARNING:0, OVERDUE:0};
+              dataNonBarang.forEach(r => {
+                  if(r.grandStatus === "AMAN") nbStats.AMAN++;
+                  else if(r.grandStatus === "WARNING") nbStats.WARNING++;
+                  else if(r.grandStatus === "OVERDUE") nbStats.OVERDUE++;
+              });
+              activeCharts.push(new Chart(document.getElementById("pieNonBarang"), {
+                    type: 'doughnut', data: { labels: ['Aman', 'Warning', 'Overdue'], datasets: [{ data: [nbStats.AMAN, nbStats.WARNING, nbStats.OVERDUE], backgroundColor: ['#2ed8b6', '#FFB64D', '#FF5370'] }] },
+                    options: { maintainAspectRatio: false, plugins: { legend: { position: 'bottom' }, datalabels: { color: 'white', font: { weight: 'bold' }, formatter: (v)=>v>0?v:'' } } }
+              }));
+          }
+      }
+      else if (mode === 'reg_duration') {
+          let groupedData = {};
+          d.forEach(r => { if (r.sla === "SELESAI" && r.grandDurasi > 0) { if (!groupedData[r.jenis]) groupedData[r.jenis] = []; groupedData[r.jenis].push(r); } });
+          let types = Object.keys(groupedData);
+          if (types.length === 0) { container.innerHTML = `<div class="col-12 text-center text-muted p-5">Belum ada data pekerjaan selesai untuk dianalisis durasinya.</div>`; return; }
+          let html = `<div class="col-12"><h6 class="fw-bold text-primary mb-3">Rata-rata Durasi per Jenis Pekerjaan</h6></div>`;
+          types.forEach((type, idx) => {
+              html += `<div class="col-md-6 mb-4"><div class="card h-100 p-3 shadow-sm border-0"><h6 class="text-center small fw-bold text-secondary mb-2">${type}</h6><div class="chart-box" style="height:250px"><canvas id="chartDur_${idx}"></canvas></div></div></div>`;
+          });
+          container.innerHTML = html;
+          types.forEach((type, idx) => {
+              let subset = groupedData[type];
+              let durStats = {};
+              subset.forEach(r => { let reg = r.peraturan || "Umum"; if (!durStats[reg]) durStats[reg] = { total: 0, count: 0 }; durStats[reg].total += r.grandDurasi; durStats[reg].count++; });
+              let labels = []; let dataVals = [];
+              Object.keys(durStats).forEach(reg => { labels.push(reg); dataVals.push(Math.round(durStats[reg].total / durStats[reg].count)); });
+              let color = '#4099ff'; 
+              if (type.includes("Jasa")) color = '#FFB64D'; else if (type.includes("Gabungan")) color = '#FF5370'; else if (type.includes("BMP")) color = '#a389d4'; else if (type.includes("Brainware")) color = '#2ed8b6';
+              activeCharts.push(new Chart(document.getElementById(`chartDur_${idx}`), {
+                  type: 'bar', data: { labels: labels, datasets: [{ label: 'Hari', data: dataVals, backgroundColor: color, borderRadius: 4, barThickness: labels.length > 5 ? undefined : 40 }] },
+                  options: { indexAxis: 'y', maintainAspectRatio: false, scales: { x: { beginAtZero: true }, y: { grid: {display:false}, ticks: { font: {size: 10} } } }, plugins: { legend: { display: false }, datalabels: { anchor:'end', align:'end', color:'#333', formatter:(v)=>v+' Hari' } } }
+              }));
+          });
+      }
+      else if (mode === 'trend') {
+         container.innerHTML = `<div class="col-12"><div class="card h-100 p-3 shadow-sm border-0"><h6 class="text-center small text-muted">Tren Ketepatan Waktu (Proyek Selesai - Aman) per Bulan</h6><div class="chart-box"><canvas id="chTrend"></canvas></div></div></div>`;
+         let groups = {};
+         d.filter(r => r.sla === "SELESAI").forEach(r => {
+             let date = parseDate(r.tglSertif);
+             if(date){
+                let key = date.getFullYear() + "-" + String(date.getMonth()+1).padStart(2,'0'); 
+                if(!groups[key]) groups[key] = {total:0, onTime:0};
+                groups[key].total++;
+                if(r.grandStatus === "AMAN") groups[key].onTime++;
+             }
+         });
+         let sortedKeys = Object.keys(groups).sort();
+         let labels = []; let percentages = [];
+         if(sortedKeys.length === 0) { labels = ["No Data"]; percentages = [0]; } 
+         else {
+             sortedKeys.forEach(k => {
+                 let year = k.split("-")[0]; let monthIndex = parseInt(k.split("-")[1]) - 1; let labelDate = new Date(year, monthIndex);
+                 let lbl = labelDate.toLocaleString('id-ID', { month: 'short', year: 'numeric' }); let stat = groups[k]; let pct = Math.round((stat.onTime / stat.total) * 100);
+                 labels.push(lbl); percentages.push(pct);
+             });
+         }
+         activeCharts.push(new Chart(document.getElementById("chTrend"), { 
+            type: 'line', data: { labels: labels, datasets: [{ label: '% Tepat Waktu (SLA)', data: percentages, borderColor: '#2ed8b6', backgroundColor: 'rgba(46, 216, 182, 0.1)', fill: true, tension: 0.3, pointRadius: 5 }] },
+            options: { maintainAspectRatio: false, scales: { y: { min: 0, max: 100, title:{display:true, text:'Persentase (%)'} } }, plugins: { datalabels: { align: 'top', color: '#2ed8b6', font: {weight:'bold'}, formatter: (v)=>v+'%' }, tooltip: { callbacks: { label: function(c){ return c.raw + '% Tepat Waktu'; } } } } } 
+         }));
+      }
+      else if (mode === 'jenis') {
+         container.innerHTML = `<div class="col-md-6 offset-md-3"><div class="card h-100 p-2 shadow-sm border-0"><h6 class="text-center small text-muted">Analisis Jenis TKDN (Semua Data)</h6><div class="chart-box"><canvas id="chJenis"></canvas></div></div></div>`;
+         let j = {}; d.forEach(r => j[r.jenis] = (j[r.jenis]||0)+1);
+         activeCharts.push(createChart("chJenis", "pie", Object.values(j), Object.keys(j), ['#4099ff','#FFB64D','#FF5370','#2ed8b6','#a389d4'], null, commonOptions));
+      }
+      else if (mode === 'peraturan') {
+         let dataBarang = d.filter(r => isBarangType(r.jenis));
+         container.innerHTML = `<div class="col-md-6 offset-md-3"><div class="card h-100 p-2 shadow-sm border-0"><h6 class="text-center small text-muted">Analisis Peraturan (Khusus Barang)</h6><div class="chart-box"><canvas id="chReg"></canvas></div></div></div>`;
+         let p = {}; dataBarang.forEach(r => p[r.peraturan] = (p[r.peraturan]||0)+1);
+         activeCharts.push(createChart("chReg", "doughnut", Object.values(p), Object.keys(p), ['#4099ff','#FFB64D','#FF5370','#2ed8b6','#a389d4'], null, commonOptions));
+      }
+      // ... kode else if (mode === 'peraturan') { ... } sebelumnya ...
+      
+      else if (mode === 'penundaan_klien') {
+         container.innerHTML = `<div class="col-12"><div class="card h-100 p-3 shadow-sm border-0"><h6 class="text-center small text-muted">Rata-rata Waktu Tunggu/Penundaan di Perusahaan (Berdasarkan Proyek Selesai)</h6><div class="chart-box" style="height: 300px;"><canvas id="chPenundaan"></canvas></div></div></div>`;
+         
+         let delayData = {};
+         // Kita hanya menghitung rata-rata dari proyek yang sudah SELESAI agar akurat
+         d.forEach(r => {
+             if (r.sla === "SELESAI" && r.durasiKlien !== undefined) {
+                 if (!delayData[r.jenis]) delayData[r.jenis] = { total: 0, count: 0 };
+                 delayData[r.jenis].total += r.durasiKlien;
+                 delayData[r.jenis].count++;
+             }
+         });
+         
+         let labels = []; let dataVals = []; let colors = [];
+         const palette = ['#FF5370', '#FFB64D', '#4099ff', '#2ed8b6', '#a389d4', '#536dfe'];
+         let cIdx = 0;
+
+         Object.keys(delayData).forEach(key => {
+             let stat = delayData[key];
+             if (stat.count > 0) {
+                 labels.push(key);
+                 // Membulatkan hasil pembagian rata-rata
+                 dataVals.push(Math.round(stat.total / stat.count)); 
+                 colors.push(palette[cIdx % palette.length]);
+                 cIdx++;
+             }
+         });
+
+         if(labels.length === 0) {
+             container.innerHTML = `<div class="col-12 text-center text-muted p-5">Belum ada data penundaan pada proyek yang selesai.</div>`;
+         } else {
+             activeCharts.push(new Chart(document.getElementById("chPenundaan"), {
+                 type: 'bar',
+                 data: { labels: labels, datasets: [{ label: 'Rata-rata Penundaan (Hari)', data: dataVals, backgroundColor: colors, borderRadius: 4 }] },
+                 options: { 
+                     maintainAspectRatio: false, 
+                     scales: { 
+                         y: { beginAtZero: true, title: {display: true, text: 'Jumlah Hari Kerja', font: {weight: 'bold'} } },
+                         x: { ticks: { font: {size: 11} } }
+                     },
+                     plugins: { 
+                         legend: { display: false }, 
+                         datalabels: { anchor: 'end', align: 'end', color: '#333', font: {weight: 'bold'}, formatter: (v) => v + ' Hari' } 
+                     }
+                 }
+             }));
+         }
+      }
+      else if (mode === 'durasi_tahapan') {
+         container.innerHTML = `<div class="col-12"><div class="card h-100 p-3 shadow-sm border-0">
+            <h6 class="text-center small text-muted mb-1">Rata-rata & Maksimum Waktu Berada di Tiap Tahapan (Hari Kerja)</h6>
+            <p class="text-center text-muted" style="font-size:0.7rem">Diambil dari log perpindahan tahapan (sheet RiwayatTahapan). Tahapan diurutkan dari yang paling lama rata-ratanya (kandidat bottleneck).</p>
+            <div id="durasiTahapanBody" class="table-responsive"><div class="text-center text-muted p-4"><i class="fas fa-spinner fa-spin"></i> Memuat data...</div></div>
+         </div></div>`;
+         google.script.run.withSuccessHandler(renderDurasiTahapanTable).withFailureHandler(e=>{
+             document.getElementById("durasiTahapanBody").innerHTML = `<div class="text-center text-danger p-4">Gagal memuat: ${e.message}</div>`;
+         }).getStageDurationReport();
+      }
+    }
+
+    function renderDurasiTahapanTable(rows){
+      const box = document.getElementById("durasiTahapanBody");
+      if(!box) return; // pengguna sudah pindah tab/grafik sebelum data selesai dimuat
+      if(!rows || rows.length === 0){
+          box.innerHTML = `<div class="text-center text-muted p-4">Belum ada data riwayat perpindahan tahapan. Data akan muncul seiring proyek diupdate.</div>`;
+          return;
+      }
+      let html = `<table class="table table-sm table-hover align-middle mb-0" style="font-size:0.8rem">
+        <thead class="bg-light"><tr>
+          <th>Tahapan (Aplikasi)</th><th>Referensi SK 139/2026</th><th class="text-center">Jumlah Sampel</th>
+          <th class="text-center">Rata-rata (Hari Kerja)</th><th class="text-center">Maksimum (Hari Kerja)</th><th>Proyek Terlama</th>
+        </tr></thead><tbody>`;
+      let maxAvg = rows[0] ? rows[0].rataRata : 0;
+      rows.forEach(r => {
+          let ref = r.referensiSK ? `SOP #${r.referensiSK.sopNo} - ${r.referensiSK.sopNama}${r.referensiSK.slaHari!=null ? ` (baku mutu: ${r.referensiSK.slaHari} hari)` : ' (tanpa baku mutu eksplisit)'}` : '-';
+          let isBottleneck = r.rataRata === maxAvg;
+          html += `<tr class="${isBottleneck ? 'table-danger' : ''}">
+            <td class="fw-bold">${r.tahapan} ${isBottleneck ? '<span class=\"badge bg-danger ms-1\">Bottleneck</span>' : ''}</td>
+            <td class="text-muted small">${ref}</td>
+            <td class="text-center">${r.jumlahSampel}</td>
+            <td class="text-center fw-bold">${r.rataRata}</td>
+            <td class="text-center">${r.maksimum}</td>
+            <td class="small">${r.proyekTerlama}</td>
+          </tr>`;
+      });
+      html += `</tbody></table>`;
+      box.innerHTML = html;
+    }
+
+    function createChart(id, type, data, labels, colors, clk=null, customOpts={}){
+      if(!Array.isArray(colors)) colors = '#4099ff';
+      let opts = JSON.parse(JSON.stringify(customOpts)); 
+      if(!opts.plugins) opts.plugins = {};
+      opts.onClick = (e, el) => { if(clk && el.length > 0) clk(el[0].index); };
+      return new Chart(document.getElementById(id), {
+        type: type,
+        data: { labels: labels, datasets: [{ data: data, backgroundColor: colors }] },
+        options: opts
+      });
+    }
+
+    function filterByChart(type, idx){
+       const labels = ['AMAN', 'WARNING', 'OVERDUE'];
+       let clicked = labels[idx];
+       
+       if(type === 'SLA') {
+           CURRENT_SUBSET = FILT.filter(r => r.grandStatus === clicked && r.sla !== "SELESAI" && r.sla !== "DITOLAK");
+       }
+       if(type === 'SLA_DONE') {
+           const labelsDone = ['AMAN', 'OVERDUE'];
+           clicked = labelsDone[idx];
+           CURRENT_SUBSET = FILT.filter(r => r.sla === "SELESAI" && r.grandStatus === clicked);
+       }
+       if(type === 'CYCLE') {
+           CURRENT_SUBSET = FILT.filter(r => r.cycleStatus === clicked);
+       }
+       
+       currentPage = 1; 
+       document.getElementById("tableTitle").innerText = `Filter ${type}: ${clicked}`;
+       renderTable(CURRENT_SUBSET);
+    }
+
+    function renderKPI(d){ 
+       let tot=d.length;
+       let done=d.filter(r=>r.sla==="SELESAI").length;
+       let rej=d.filter(r=>r.sla==="DITOLAK").length;
+       let pend=d.filter(r=>r.sla!=="SELESAI" && r.sla!=="DITOLAK" && (r.grandStatus==="WARNING" || r.grandStatus==="OVERDUE")).length;
+       let pros=tot - done - rej - pend;
+       document.getElementById("cTotal").innerText=tot; document.getElementById("cDone").innerText=done; document.getElementById("cPending").innerText=pend; document.getElementById("cProses").innerText=pros; document.getElementById("cRej").innerText=rej; 
+    }
+
+    function fmt(d){ if(!d||d===""||d==="Invalid Date")return"-"; const x=new Date(d); if(isNaN(x))return"-"; return `${String(x.getDate()).padStart(2,'0')}/${String(x.getMonth()+1).padStart(2,'0')}/${x.getFullYear()}`; }
+    function bg(s){ return s==="OVERDUE"?"bg-danger":s==="WARNING"?"bg-warning text-dark":s==="DITOLAK"?"bg-dark text-white":s==="PAUSED"?"bg-secondary":"bg-success"; }
+    
+    function filterCard(t){ 
+        document.querySelectorAll('.counter-card').forEach(e=>e.classList.remove('active-card')); 
+        let k="Daftar"; 
+        if(t==='TOTAL'){
+            CURRENT_SUBSET=FILT;
+            document.getElementById("cardTotal").classList.add("active-card");
+            k="Semua";
+        } 
+        else if(t==='PROSES'){
+            // PERBAIKAN DI SINI: Memunculkan semua yang BUKAN Selesai, Ditolak, Warning, dan Overdue (Termasuk PAUSED/Aman akan muncul)
+            CURRENT_SUBSET=FILT.filter(r=>r.sla!=="SELESAI" && r.sla!=="DITOLAK" && r.grandStatus!=="WARNING" && r.grandStatus!=="OVERDUE");
+            document.getElementById("cardProses").classList.add("active-card");
+            k="Proses Aman";
+        } 
+        else if(t==='PENDING'){
+            CURRENT_SUBSET=FILT.filter(r=>r.grandStatus==="OVERDUE" || r.grandStatus==="WARNING");
+            document.getElementById("cardPending").classList.add("active-card");
+            k="Perlu Atensi";
+        } 
+        else if(t==='SELESAI'){
+            CURRENT_SUBSET=FILT.filter(r=>r.sla==="SELESAI");
+            document.getElementById("cardSelesai").classList.add("active-card");
+            k="Selesai";
+        } 
+        else if(t==='DITOLAK'){
+            CURRENT_SUBSET=FILT.filter(r=>r.sla==="DITOLAK");
+            document.getElementById("cardDitolak").classList.add("active-card");
+            k="Ditolak";
+        } 
+        currentPage = 1; 
+        document.getElementById("tableTitle").innerText=k; 
+        renderTable(CURRENT_SUBSET); 
+    }
+    
+    function calculateProgress(tahapan) { 
+      const stages = { "Verifikasi Admin": 5, "Dikembalikan (Admin)": 0, "Perusahaan Kirim Dokumen": 25, "Verifikasi Lapangan": 35, "Pembuatan LHV": 50, "Review QC": 65, "Revisi LHV": 75, "Kirim LVI": 85, "Kirim P4DN": 90, "Sertifikat Terbit": 100 }; 
+      return stages[tahapan] || 0; 
+    }
+
+    function renderTable(d){
+      const tb = document.getElementById("tblBody");
+      const pagContainer = document.getElementById("paginationControls");
+      if(!d || d.length === 0){ tb.innerHTML="<tr><td colspan='5' class='text-center py-5'>Kosong / Tidak ada data kategori ini</td></tr>"; pagContainer.classList.add("hidden"); return; }
+      const totalItems = d.length; const totalPages = Math.ceil(totalItems / itemsPerPage);
+      if (currentPage > totalPages) currentPage = totalPages; if (currentPage < 1) currentPage = 1;
+      const startIdx = (currentPage - 1) * itemsPerPage; const endIdx = startIdx + itemsPerPage; const paginatedData = d.slice(startIdx, endIdx);
+      let h="";
+      
+      paginatedData.forEach((r, index) => {
+        let nomorUrut = startIdx + index + 1; 
+        
+        let st = r.sla==="SELESAI" ? `<div class='text-center fw-bold text-success'>SELESAI</div>` : 
+                 (r.sla==="DITOLAK" ? `<div class='text-center fw-bold text-white bg-dark rounded'>TIDAK SELESAI (DITOLAK)</div>` : 
+                 (r.jedaAktif ? `<div class='d-flex justify-content-between'><span>${r.tahapan}</span><span class='badge ${r.jedaMelebihi?"bg-danger":"bg-warning text-dark"}'>⏸ STOP SLA ${r.jedaHariBerjalan||0} H</span></div>` :
+                 (r.grandStatus==="PAUSED" ? `<div class='text-center fw-bold text-danger'>DIKEMBALIKAN</div>` : `<div class='d-flex justify-content-between'><span>${r.tahapan}</span><span class='badge ${bg(r.sla)}'>${r.durasi}/${r.batas} H</span></div>`)));
+        let tl = `<div style="font-size:0.8rem"><div>In: <b>${fmt(r.tglDisplayIn)}</b></div><div>Ver: <b>${fmt(r.tglVerif)}</b></div><div class="text-success">Out: <b>${r.sla==="SELESAI"?fmt(r.tglSertif):"-"}</b></div></div>`;
+        if(r.sla === "SELESAI" && r.tglSertif) { tl += getExpiryHtml(r.tglSertif); }
+        
+        // --- PERBAIKAN LOGIKA TOMBOL AKSI ---
+        let act = `<button class="btn btn-sm btn-light" title="Detail" onclick="det('${r.id}')"><i class="fas fa-eye"></i></button>`; // Tombol dasar untuk Tamu
+        
+        // Cek dulu apakah yang buka ini sudah Login (USER ada isinya)
+        if (USER) {
+            // Tambahkan tombol Update untuk petugas
+            act = `<button class="btn btn-sm btn-outline-success me-1" title="Update" onclick="goToUpdate('${r.id}')"><i class="fas fa-edit"></i></button>` + act;
+            // Tambahkan tombol Hapus jika petugas tersebut Admin
+            if (USER.role === "Admin") {
+                act += `<button class="btn btn-sm btn-light text-danger ms-1" title="Hapus" onclick="del('${r.id}')"><i class="fas fa-trash"></i></button>`;
+            }
+        }
+        // ------------------------------------
+        
+        let pct = calculateProgress(r.tahapan);
+        let badgeClass = "bd-barang";
+        if(r.jenis.includes("Jasa")) badgeClass = "bd-jasa"; else if(r.jenis.includes("Gabungan")) badgeClass = "bd-gabung"; else if(r.jenis.includes("Barang") && r.jenis.includes("Brainware")) badgeClass = "bd-plus"; else if(r.jenis === "Brainware") badgeClass = "bd-brain"; else if(r.jenis === "BMP") badgeClass = "bd-bmp";
+        let certInfo = "";
+        if(r.sla === "SELESAI" && r.noSertifikat) { certInfo = `<div class="mt-2 small border-top pt-1 text-muted"><div class="fw-bold text-success" style="font-size:0.75rem"><i class="fas fa-certificate me-1"></i>${r.noSertifikat}</div><div>Nilai: <span class="badge bg-success">${r.nilaiAkhir}</span></div></div>`; }
+        
+        h+=`<tr>
+              <td class="ps-3 text-center align-middle fw-bold text-muted" style="font-size:0.9rem">${nomorUrut}</td>
+              <td>
+                <div class="fw-bold text-primary mb-1">${r.id}</div>
+                <div class="d-flex align-items-center mb-2"><div class="progress progress-thin flex-grow-1"><div class="progress-bar progress-bar-custom" role="progressbar" style="width: ${pct}%"></div></div><span class="ms-2 fw-bold text-primary" style="font-size:0.8rem;">${pct}%</span></div>
+                <div class="fw-bold text-dark">${r.perusahaan}</div><span class="badge-jenis ${badgeClass}">${r.jenis}</span><div class="text-secondary d-block mt-1 mb-1 small">${r.produk} ${r.tipe?`(${r.tipe})`:""}</div>${(r.kodeHS)?`<div class="small text-muted mb-1"><i class="fas fa-info-circle"></i> HS: ${r.kodeHS}</div>`:""}
+                <div class="bg-light p-2 rounded border border-light"><div class="d-flex align-items-center mb-1"><i class="fas fa-user-tie text-primary me-2" style="width:15px"></i> <span class="small text-muted">${r.verifikator}</span></div><div class="d-flex align-items-center"><i class="fas fa-clipboard-check text-success me-2" style="width:15px"></i> <span class="small text-muted">${r.qcName}</span></div></div>${certInfo}
+              </td>
+              <td class="align-middle">${st}</td>
+              <td class="align-middle">${tl}</td>
+              <td class="text-end pe-3 align-middle">${act}</td>
+            </tr>`;
+      });
+      tb.innerHTML=h;
+      renderPaginationControls(totalPages, totalItems, startIdx + 1, Math.min(endIdx, totalItems));
+    }
+
+    function renderPaginationControls(totalPages, totalItems, startShow, endShow) {
+        const container = document.getElementById("paginationControls");
+        if (totalPages <= 1) { container.classList.add("hidden"); return; }
+        container.classList.remove("hidden");
+        let html = `<div><small class="text-muted">Menampilkan <b>${startShow}-${endShow}</b> dari <b>${totalItems}</b> data</small></div><div>`;
+        html += `<button class="btn-page" onclick="changePage(${currentPage - 1})" ${currentPage === 1 ? 'disabled' : ''}><i class="fas fa-chevron-left"></i></button>`;
+        if (totalPages <= 7) { for (let i = 1; i <= totalPages; i++) { html += `<button class="btn-page ${i === currentPage ? 'active' : ''}" onclick="changePage(${i})">${i}</button>`; } } 
+        else { let pages = [1, totalPages]; if(currentPage > 1) pages.push(currentPage); if(currentPage > 2) pages.push(currentPage - 1); if(currentPage < totalPages - 1) pages.push(currentPage + 1); pages = [...new Set(pages)].sort((a,b)=>a-b); let prev = 0; for (let p of pages) { if (prev && p - prev > 1) html += `<span class="mx-1">...</span>`; html += `<button class="btn-page ${p === currentPage ? 'active' : ''}" onclick="changePage(${p})">${p}</button>`; prev = p; } }
+        html += `<button class="btn-page" onclick="changePage(${currentPage + 1})" ${currentPage === totalPages ? 'disabled' : ''}><i class="fas fa-chevron-right"></i></button></div>`;
+        container.innerHTML = html;
+    }
+    function changePage(pageNum) { currentPage = pageNum; if(!CURRENT_SUBSET || CURRENT_SUBSET.length === 0) CURRENT_SUBSET = FILT; renderTable(CURRENT_SUBSET); }
+
+    async function downloadCSV() {
+       if(!DATA.length) return Swal.fire("Info", "Data tidak ditemukan", "warning");
+       
+       const { value: formValues } = await Swal.fire({ 
+           title: 'Download Laporan Spesifik', 
+           html: `
+            <div class="text-start">
+                <label class="small fw-bold">0. Jenis Laporan</label>
+                <select id="swal-report-type" class="form-select mt-1 mb-3">
+                    <option value="RINGKAS">Ringkasan per proyek (termasuk kolom Stop/Start SLA)</option>
+                    <option value="JEDA">Rincian Riwayat Stop/Start SLA (1 baris per periode jeda)</option>
+                </select>
+
+                <label class="small fw-bold">1. Pilih Status Pekerjaan</label>
+                <select id="swal-status" class="form-select mt-1 mb-3">
+                    <option value="SEMUA">-- Semua Status --</option>
+                    <option value="SELESAI">Selesai (Sertifikat Terbit)</option>
+                    <option value="PROSES">On Process (Sedang Berjalan)</option>
+                    <option value="DITOLAK">Ditolak</option>
+                </select>
+
+                <label class="small fw-bold">2. Filter Berdasarkan Tanggal</label>
+                <select id="swal-date-type" class="form-select mt-1 mb-3">
+                    <option value="tglMasuk">Tanggal Masuk Berkas</option>
+                    <option value="tglSertif">Tanggal Sertifikat Terbit (Selesai)</option>
+                </select>
+                
+                <label class="small fw-bold">3. Rentang Tanggal</label>
+                <div class="row g-2 mt-1">
+                    <div class="col-6">
+                        <input id="swal-start" class="form-control form-control-sm" type="date">
+                        <small class="text-muted">Dari</small>
+                    </div>
+                    <div class="col-6">
+                        <input id="swal-end" class="form-control form-control-sm" type="date">
+                        <small class="text-muted">Sampai</small>
+                    </div>
+                </div>
+            </div>`, 
+           focusConfirm: false, 
+           showCancelButton: true,
+           confirmButtonText: '<i class="fas fa-file-csv"></i> Generate Report',
+           confirmButtonColor: '#198754',
+           preConfirm: () => { 
+               return {
+                   reportType: document.getElementById('swal-report-type').value,
+                   status: document.getElementById('swal-status').value,
+                   dateType: document.getElementById('swal-date-type').value,
+                   start: document.getElementById('swal-start').value,
+                   end: document.getElementById('swal-end').value
+               }
+           } 
+       });
+       
+       if (formValues) {
+          const { reportType, status, dateType, start, end } = formValues;
+          if(!start || !end) return Swal.fire("Error","Rentang tanggal wajib diisi!","error");
+          
+          const dStart = new Date(start); 
+          const dEnd = new Date(end); dEnd.setHours(23,59,59);
+          
+          // PROSES FILTER GANDA
+          const subset = DATA.filter(r => { 
+              // 1. Ambil data tanggal berdasarkan pilihan (tglMasuk atau tglSertif)
+              let valTgl = r[dateType];
+              if(!valTgl || valTgl === "-" || valTgl === "") return false; 
+              
+              // Gunakan helper parseDate agar format tanggal apapun bisa terbaca
+              const t = parseDate(valTgl); 
+              if(!t) return false;
+              
+              const matchDate = (t >= dStart && t <= dEnd);
+              
+              // 2. Cek Filter Status
+              let matchStatus = true;
+              if (status === "SELESAI") matchStatus = (r.sla === "SELESAI");
+              else if (status === "DITOLAK") matchStatus = (r.sla === "DITOLAK");
+              else if (status === "PROSES") matchStatus = (r.sla !== "SELESAI" && r.sla !== "DITOLAK");
+              
+              return matchDate && matchStatus;
+          });
+          
+          if(subset.length === 0) return Swal.fire("Info", "Data tidak ditemukan pada kriteria tersebut.", "info");
+          
+          // --- Helper CSV: escape tanda kutip + cegah formula injection di Excel ---
+          const cell = (v) => {
+              let s = (v === null || v === undefined) ? "" : String(v);
+              if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+([.,]\d+)?$/.test(s) && s !== "-") s = "'" + s;
+              return '"' + s.replace(/"/g, '""') + '"';
+          };
+          const rowCsv = (arr) => arr.map(cell).join(",") + "\n";
+
+          // Ambil seluruh riwayat Stop/Start SLA, lalu batasi ke proyek yang lolos filter
+          Swal.fire({ title: "Menyiapkan laporan...", allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+          let jedaAll = [];
+          try {
+              jedaAll = await new Promise((resolve, reject) => {
+                  google.script.run.withSuccessHandler(resolve).withFailureHandler(reject).getRiwayatJedaSemua();
+              });
+          } catch (e) {
+              Swal.close();
+              return Swal.fire("Gagal", "Riwayat Stop/Start SLA tidak dapat dimuat: " + e.message, "error");
+          }
+          Swal.close();
+
+          const idSet = new Set(subset.map(r => String(r.id)));
+          const jedaSubset = jedaAll.filter(j => idSet.has(String(j.id)));
+          const jedaPerProyek = {};
+          jedaSubset.forEach(j => {
+              if (!jedaPerProyek[j.id]) jedaPerProyek[j.id] = { n: 0, hari: 0, aktif: false };
+              jedaPerProyek[j.id].n++;
+              jedaPerProyek[j.id].hari += (Number(j.durasi) || 0);
+              if (j.status === "AKTIF") jedaPerProyek[j.id].aktif = true;
+          });
+
+          let csv = "";
+          let namaFile = "";
+
+          if (reportType === "JEDA") {
+              // ===== Rincian: satu baris per periode Stop/Start =====
+              if (jedaSubset.length === 0) return Swal.fire("Info", "Belum ada riwayat Stop/Start SLA pada proyek yang dipilih.", "info");
+              csv = rowCsv(["ID Proyek","Nama Perusahaan","Jenis TKDN","Tahapan Saat Stop","Tgl Stop","Alasan","Dokumen/Data yang Diminta","Dicatat Oleh (Stop)","Tgl Start (Dokumen Lengkap)","Catatan Start","Dicatat Oleh (Start)","Durasi Stop (Hari Kerja)","Status"]);
+              const byId = {}; subset.forEach(r => byId[String(r.id)] = r);
+              jedaSubset.forEach(j => {
+                  const p = byId[String(j.id)] || {};
+                  csv += rowCsv([j.id, j.perusahaan || p.perusahaan || "", p.jenis || "", j.tahapan, j.tglStop, j.alasan, j.dokumen,
+                                 j.pencatatStop, j.tglStart || "-", j.catatanStart, j.pencatatStart,
+                                 j.durasi, j.status === "AKTIF" ? "MASIH STOP (berjalan)" : (j.status === "SELESAI (OTOMATIS)" ? "Selesai (ditutup otomatis)" : "Selesai")]);
+              });
+              namaFile = `Riwayat_Stop_Start_SLA_${dateType}_${start}_${end}.csv`;
+          } else {
+              // ===== Ringkasan per proyek (kolom lama + 3 kolom Stop/Start SLA di bagian akhir) =====
+              csv = rowCsv(["ID Proyek","Nama Perusahaan","Jenis TKDN","Produk","Tgl Kirim Berkas","Tgl Terbit Sertifikat","No. Sertifikat","Waktu Tunggu Perusahaan (Hari)","SLA Kotor (Hari)","SLA Bersih (Hari)","Status Monitoring","Jumlah Stop SLA (Manual)","Total Hari Stop SLA (Manual)","Stop SLA Aktif Saat Ini"]);
+              subset.forEach(r => {
+                  let noSert = r.noSertifikat && r.noSertifikat !== "-" ? r.noSertifikat : "-";
+                  let tglSertifikat = r.sla === "SELESAI" ? fmt(r.tglSertif) : "-";
+                  let statusLabel = r.tahapan;
+                  if (r.sla !== "SELESAI" && r.sla !== "DITOLAK") statusLabel += ` (${r.sla})`;
+                  const jp = jedaPerProyek[r.id] || { n: 0, hari: 0, aktif: false };
+                  csv += rowCsv([r.id, r.perusahaan, r.jenis, r.produk, fmt(r.tglMasuk), tglSertifikat, noSert,
+                                 r.durasiKlien, r.durasiKasar, r.durasi, statusLabel,
+                                 jp.n, jp.hari, r.jedaAktif ? ("YA, sejak " + fmt(r.tglMulaiPending)) : "Tidak"]);
+              });
+              namaFile = `Laporan_TKDN_${dateType}_${start}_${end}.csv`;
+          }
+
+          const blob = new Blob(["\uFEFF" + csv], { type: 'text/csv;charset=utf-8;' });
+          const link = document.createElement("a"); 
+          const url = URL.createObjectURL(blob);
+          
+          link.setAttribute("href", url); 
+          link.setAttribute("download", namaFile); 
+          document.body.appendChild(link); 
+          link.click(); 
+          document.body.removeChild(link);
+       }
+    }
+
+    function det(id){ 
+      const d=DATA.find(x=>x.id===id); 
+      let displayAnchor = d.tglAnchor && d.tglAnchor !== "-" ? fmt(d.tglAnchor) : "-";
+      let durationText = d.sla === "SELESAI" ? `${d.grandDurasi} Hari` : `${d.grandDurasi} Hari (Berjalan)`;
+      
+      let html = `<div class="row"><div class="col-md-6"><h6 class="fw-bold text-primary">Timeline</h6><ul><li>Masuk Awal: ${fmt(d.tglMasuk)}</li><li>Verif Lapangan: ${fmt(d.tglVerif)}</li><li>Pembuatan LHV: ${fmt(d.histLhv)}</li><li>Review QC: ${fmt(d.histQc)}</li><li>Kirim P4DN: ${fmt(d.histP4dn)}</li><li>Sertifikat: ${fmt(d.tglSertif)}</li></ul></div><div class="col-md-6"><h6 class="fw-bold text-success">Kinerja Waktu (SLA)</h6><ul class="mb-2"><li>Waktu Total (Kotor): <span class="fw-bold text-secondary">${d.durasiKasar} Hari</span></li><li>Proses di Perusahaan: <span class="fw-bold text-danger">${d.durasiKlien} Hari</span></li><li class="border-top pt-1 mt-1">SLA Bersih BBSPJPPI: <span class="fw-bold text-success fs-6">${durationText}</span></li></ul><ul><li>Status: <span class="badge ${bg(d.sla)}">${d.sla}</span></li><li>Sertifikat: ${d.noSertifikat}</li><li>Nilai Akhir: <span class="badge bg-success">${d.nilaiAkhir}</span></li></ul></div></div><hr><div class="row"><div class="col-md-6"><h6 class="fw-bold small text-muted">CATATAN ADMIN</h6><div class="note-box">${d.catatanAdmin||"-"}</div></div><div class="col-md-6"><h6 class="fw-bold small text-muted">CATATAN VERIFIKATOR</h6><div class="note-box">${d.catatanVerif||"-"}</div></div></div>`;
+      
+      // [JEDA] Status & riwayat Stop/Start SLA (dimuat terpisah dari sheet RiwayatJeda)
+      let jedaBadge = d.jedaAktif
+          ? `<span class="badge ${d.jedaMelebihi?"bg-danger":"bg-warning text-dark"}"><i class="fas fa-pause"></i> SLA SEDANG STOP sejak ${fmt(d.tglMulaiPending)} (${d.jedaHariBerjalan||0} hari kerja)</span>`
+          : (d.sla==="SELESAI" || d.sla==="DITOLAK" ? "" : `<span class="badge bg-success"><i class="fas fa-play"></i> SLA berjalan</span>`);
+      html += `<hr><h6 class="fw-bold text-warning"><i class="fas fa-stopwatch"></i> Riwayat Stop/Start SLA (Menunggu Dokumen Perusahaan) ${jedaBadge}</h6><div id="detJedaBox" class="small text-muted">Memuat riwayat...</div>`;
+
+      document.getElementById("detContent").innerHTML=html; new bootstrap.Modal(document.getElementById('modalDet')).show(); 
+      google.script.run
+        .withSuccessHandler(list => { const bx = document.getElementById("detJedaBox"); if(bx) bx.innerHTML = buildTabelJeda(list); })
+        .withFailureHandler(e => { const bx = document.getElementById("detJedaBox"); if(bx) bx.innerHTML = "Gagal memuat riwayat: " + jedaEsc(e.message); })
+        .getRiwayatJeda(id);
+    }
+
+    function loadMaster(){ google.script.run.withSuccessHandler(d=>{ MASTER_VERIF=d.verifikators; MASTER_QC_QUALIFIED=d.qualifiedQCs; let r=`<option>Regulasi</option>`+d.peraturans.map(x=>`<option>${x}</option>`).join(""); document.getElementById("ddReg").innerHTML=r; let v=`<option value="" disabled selected>Verifikator</option>`+MASTER_VERIF.map(x=>`<option value="${x}">${x}</option>`).join(""); document.getElementById("inpVerifDropdown").innerHTML=v; }).getMasterData(); }
+    function updateQCOptions(){ const v=document.getElementById("inpVerifDropdown").value; const q=document.getElementById("inpQCDropdown"); q.innerHTML=`<option value="" disabled selected>QC</option>`; MASTER_QC_QUALIFIED.filter(x=>x!==v).forEach(x=>{let o=document.createElement("option");o.value=x;o.innerText=x;q.appendChild(o)}); }
+    function updateDD(d){ const dd=document.getElementById("ddProyek"); dd.innerHTML='<option value="" disabled selected>-- Pilih Proyek --</option>'; d.forEach(r=>{ if(r.sla!=="SELESAI"&&r.sla!=="DITOLAK"){ let o=document.createElement("option"); o.value=r.id; o.innerText=r.id+" - "+r.perusahaan; dd.appendChild(o); } }); }
+    function goToUpdate(id){ new bootstrap.Tab(document.querySelector('[data-bs-target="#tab-update"]')).show(); document.getElementById("ddProyek").value=id; updateStageOptions(); }
+    
+    // --- HELPER UNTUK MEMANGGIL GOOGLE SCRIPT VIA PROMISE ---
+    function runGoogleScript(funcName, ...args) {
+        return new Promise((resolve, reject) => {
+            google.script.run
+                .withSuccessHandler(resolve)
+                .withFailureHandler(reject)
+                [funcName](...args);
+        });
+    }
+    
+    async function handleUpdate(e){ 
+      e.preventDefault(); 
+      const form = e.target;
+      const b = form.querySelector("button"); 
+      const idProyek = document.getElementById("ddProyek").value;
+
+      // 1. Validasi Nilai
+      const nilaiInput = form.querySelector('input[name="nilaiAkhir"]');
+      if(nilaiInput && nilaiInput.value && !nilaiInput.value.includes("%")){ 
+         nilaiInput.value = nilaiInput.value + "%"; 
+      }
+
+      b.disabled=true; 
+      b.innerText = "Menyimpan Data...";
+
+      try {
+          // 2. SIAPKAN DATA FORM
+          const dataPaket = {
+              currentUser: document.getElementById("updUser").value,
+              pilihIdProyek: idProyek,
+              tahapanUpdate: document.getElementById("ddStatus").value,
+              tglRealisasi: form.querySelector('input[name="tglRealisasi"]').value,
+              keterangan: form.querySelector('textarea[name="keterangan"]').value,
+              verifikatorBaru: form.querySelector('select[name="verifikatorBaru"]') ? form.querySelector('select[name="verifikatorBaru"]').value : "",
+              qcBaru: form.querySelector('select[name="qcBaru"]') ? form.querySelector('select[name="qcBaru"]').value : "",
+              noSertifikat: form.querySelector('input[name="noSertifikat"]') ? form.querySelector('input[name="noSertifikat"]').value : "",
+              nilaiAkhir: form.querySelector('input[name="nilaiAkhir"]') ? form.querySelector('input[name="nilaiAkhir"]').value : "",
+              nilaiAkhir: form.querySelector('input[name="nilaiAkhir"]') ? form.querySelector('input[name="nilaiAkhir"]').value : "",
+              // TAMBAHKAN 2 BARIS INI:
+              akumulasiPendingManual: form.querySelector('input[name="akumulasiPendingManual"]').value,
+              tglMulaiPendingManual: form.querySelector('input[name="tglMulaiPendingManual"]').value
+          };
+
+          // 3. KIRIM DATA KE BACKEND
+          const res = await runGoogleScript("simpanUpdateTanggal", dataPaket);
+
+          Swal.fire("Sukses","Data Tersimpan","success");
+          
+          form.reset(); 
+          loadData(); 
+          
+      } catch (err) {
+          console.error(err);
+          Swal.fire("Gagal", err.message, "error");
+      } finally {
+          b.disabled=false; 
+          b.innerText="Simpan Update";
+      }
+    }
+    
+    function updateStageOptions(){ 
+        const id=document.getElementById("ddProyek").value; 
+        const p=DATA.find(x=>x.id===id); 
+        const dd=document.getElementById("ddStatus"); 
+        dd.innerHTML='<option value="" disabled selected>-- Pilih --</option>'; 
+        if(!p) return; 
+        const s=p.tahapan; 
+        
+        if(s==="Verifikasi Admin"){ 
+            let op=[["Perusahaan Kirim Dokumen","✔ Terima (Tunjuk Verifikator)","green"],["Dikembalikan (Admin)","↩ Kembalikan","orange"],["DITOLAK","❌ Tolak","red"]]; 
+            op.forEach(x=>{let o=document.createElement("option");o.value=x[0];o.innerText=x[1];o.style.color=x[2];dd.appendChild(o)}); 
+        } 
+        else if(s==="Perusahaan Kirim Dokumen"){ 
+            let o=document.createElement("option"); o.value="Verifikasi Lapangan"; o.innerText="Mulai Verifikasi Lapangan"; dd.appendChild(o); 
+        }
+        else if(s==="Verifikasi Lapangan"){ 
+            let op=[["Pembuatan LHV", "✔ Terima (Lanjut Buat LHV)", "green"],["Dikembalikan ke Perusahaan", "↩ Kembalikan (Perusahaan Perbaiki Berkas)", "orange"],["DITOLAK", "❌ Tolak (Stop)", "red"]]; 
+            op.forEach(x=>{let o=document.createElement("option");o.value=x[0];o.innerText=x[1];o.style.color=x[2];dd.appendChild(o)}); 
+        }
+        // --- TAMBAHAN BARU: JIKA STATUS SAAT INI ADALAH "KIRIM P4DN" ---
+        else if(s==="Kirim P4DN"){ 
+            let op=[
+                ["Sertifikat Terbit", "✔ Sertifikat Terbit", "green"],
+                ["Dikembalikan ke LVI", "↩ Kembalikan Dokumen ke LVI", "orange"]
+            ]; 
+            op.forEach(x=>{let o=document.createElement("option");o.value=x[0];o.innerText=x[1];o.style.color=x[2];dd.appendChild(o)}); 
+        }
+        // --- LOGIKA UNTUK SEMUA STATUS "DIKEMBALIKAN" ---
+        else if(s.includes("Dikembalikan")){ 
+            if(s === "Dikembalikan ke Perusahaan") { 
+                let o = document.createElement("option"); o.value = "Verifikasi Lapangan"; o.innerText = "✔ Terima Revisi & Verifikasi Ulang"; o.style.color = "blue"; dd.appendChild(o); 
+            } else if (s === "Dikembalikan ke LVI") {
+                // Jika sebelumnya dikembalikan ke LVI, maka langkah perbaikannya adalah kirim ulang ke P4DN
+                let o = document.createElement("option"); o.value = "Kirim P4DN"; o.innerText = "✔ Kirim Ulang ke P4DN"; o.style.color = "blue"; dd.appendChild(o); 
+            } else { 
+                let o=document.createElement("option"); o.value="Verifikasi Admin"; o.innerText="Terima Berkas Perbaikan"; dd.appendChild(o); 
+            } 
+        } 
+        // --- LOGIKA STANDAR UNTUK TAHAPAN LAINNYA ---
+        else { 
+            let idx = STAGE_ORDER.indexOf(s); 
+            STAGE_ORDER.filter((x,i)=>i>idx && !x.includes("Dikembalikan") && x!=="DITOLAK").forEach(x=>{ 
+                let o=document.createElement("option"); o.value=x; o.innerText=x; dd.appendChild(o); 
+            }); 
+        } 
+        // --- BOX START/STOP SLA (tersedia di semua tahapan aktif, kecuali Dikembalikan/Ditolak/Terbit) ---
+        const boxJeda = document.getElementById("boxJeda");
+        if (boxJeda) {
+            const jedaBisa = s !== "Sertifikat Terbit" && s !== "DITOLAK" && !s.includes("Dikembalikan");
+            if (jedaBisa) {
+                boxJeda.classList.remove("hidden");
+                boxJeda.dataset.idProyek = id;
+                renderJedaStatus(p);
+                loadRiwayatJeda(id);
+            } else {
+                boxJeda.classList.add("hidden");
+            }
+        }
+
+        // --- AUTO-FILL DATA PENDING SAAT INI ---
+        if (document.getElementById("updAkumulasiPending")) {
+            document.getElementById("updAkumulasiPending").value = p.akumulasiPending || 0;
+            let dInp = document.getElementById("updTglMulaiPending"); dInp.value = "";
+            if (p.tglMulaiPending && p.tglMulaiPending !== "-" && p.tglMulaiPending !== "") {
+                let dp = parseDate(p.tglMulaiPending);
+                if (dp && !isNaN(dp.getTime())) {
+                    let offset = dp.getTimezoneOffset() * 60000;
+                    dInp.value = (new Date(dp.getTime() - offset)).toISOString().split('T')[0];
+                }
+            }
+        }
+        
+        toggleFormUI(); 
+    }
+
+    // --- START / STOP SLA ("Menunggu Kelengkapan Dokumen Perusahaan") ---
+    function jedaEsc(t){ return String(t==null?"":t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+    function jedaTodayISO(){ const d=new Date(); return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().split('T')[0]; }
+
+    function renderJedaStatus(p){
+        const badge = document.getElementById("jedaStatusBadge");
+        const btn = document.getElementById("btnToggleJeda");
+        if(!badge || !btn) return;
+        if (p.jedaAktif) {
+            const lama = p.jedaMelebihi
+              ? ` <span class="badge bg-danger">${p.jedaHariBerjalan} hari kerja, melebihi batas 5 hari</span>`
+              : ` <span class="badge bg-light text-dark border">${p.jedaHariBerjalan||0} hari kerja</span>`;
+            badge.innerHTML = `<span class="badge bg-warning text-dark"><i class="fas fa-pause"></i> SLA STOP sejak ${fmt(p.tglMulaiPending)}</span>${lama}<div class="mt-1">Waktu ini tidak dihitung sebagai SLA LVI.</div>`;
+            btn.className = "btn btn-sm btn-success w-100";
+            btn.innerHTML = '<i class="fas fa-play"></i> START SLA (Dokumen Sudah Lengkap)';
+        } else {
+            badge.innerHTML = `<span class="badge bg-success"><i class="fas fa-play"></i> SLA BERJALAN</span> SLA LVI sedang dihitung normal.`;
+            btn.className = "btn btn-sm btn-outline-danger w-100";
+            btn.innerHTML = '<i class="fas fa-stop"></i> STOP SLA (Menunggu Dokumen Perusahaan)';
+        }
+        btn.disabled = false;
+    }
+
+    function buildTabelJeda(list){
+        if(!list || list.length===0) return "Belum ada riwayat Stop/Start SLA untuk proyek ini.";
+        let totalHari = 0;
+        list.forEach(x => { totalHari += (Number(x.durasi) || 0); });
+        let rows = list.map(x => {
+            const aktif = x.status === "AKTIF";
+            const tglAkhir = aktif ? '<span class="badge bg-warning text-dark">masih STOP</span>' : jedaEsc(x.tglStart||"-");
+            return `<tr>
+              <td class="text-nowrap">${jedaEsc(x.tglStop)}</td>
+              <td class="text-nowrap">${tglAkhir}</td>
+              <td class="text-center fw-bold">${x.durasi}</td>
+              <td>${jedaEsc(x.alasan)}<div class="text-muted" style="font-size:0.7rem">Diminta: ${jedaEsc(x.dokumen||"-")}</div>${x.catatanStart?`<div class="text-muted" style="font-size:0.7rem">Catatan lengkap: ${jedaEsc(x.catatanStart)}</div>`:""}</td>
+              <td class="text-nowrap" style="font-size:0.7rem">${jedaEsc(x.pencatatStop||"-")}${x.pencatatStart && x.pencatatStart!==x.pencatatStop ? "<br>Start: "+jedaEsc(x.pencatatStart) : ""}</td></tr>`;
+        }).join("");
+        return `<div class="mb-1">Total: <b>${list.length}x Stop</b>, <b>${totalHari} hari kerja</b> menunggu perusahaan (di luar SLA LVI).</div>
+          <div class="table-responsive"><table class="table table-sm table-bordered mb-1" style="font-size:0.75rem">
+          <thead class="table-light"><tr><th>Stop</th><th>Start</th><th>Hari Kerja</th><th>Alasan / Dokumen</th><th>Oleh</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    }
+
+    function loadRiwayatJeda(id){
+        const box = document.getElementById("jedaRiwayat");
+        if(!box) return;
+        box.innerHTML = "Memuat...";
+        google.script.run
+          .withSuccessHandler(list => { box.innerHTML = buildTabelJeda(list); })
+          .withFailureHandler(e => { box.innerHTML = "Gagal memuat riwayat: " + jedaEsc(e.message); })
+          .getRiwayatJeda(id);
+    }
+
+    function selesaiJeda(btn, id, msg){
+        if(btn) btn.disabled = false;
+        Swal.fire("Sukses", msg, "success");
+        loadData();
+        loadRiwayatJeda(id);
+        setTimeout(() => { const pp = DATA.find(x => x.id === id); if(pp) renderJedaStatus(pp); }, 700);
+    }
+
+    function toggleJedaSLAClick(){
+        const boxJeda = document.getElementById("boxJeda");
+        const id = boxJeda ? boxJeda.dataset.idProyek : "";
+        if (!id) return;
+        const p = DATA.find(x => x.id === id);
+        if (!p) return;
+        const btn = document.getElementById("btnToggleJeda");
+        const namaUser = (USER && USER.nama) ? USER.nama : (document.getElementById("updUser").value || "");
+        const today = jedaTodayISO();
+
+        if (!p.jedaAktif) {
+            // ---------- STOP ----------
+            Swal.fire({
+                title: "Stop SLA",
+                html: `<div class="text-start small">
+                    <div class="mb-2 text-muted">${jedaEsc(p.perusahaan)} (ID: ${jedaEsc(p.id)})</div>
+                    <label class="fw-bold">Tanggal Stop</label>
+                    <input id="swJedaTgl" type="date" class="form-control form-control-sm mb-2" value="${today}" max="${today}">
+                    <label class="fw-bold">Alasan</label>
+                    <select id="swJedaAlasan" class="form-select form-select-sm mb-2">
+                        <option>Kekurangan dokumen pendukung</option>
+                        <option>Menunggu data dukung setelah verifikasi lapangan</option>
+                        <option>Klarifikasi / konfirmasi data ke perusahaan</option>
+                        <option>Lainnya</option>
+                    </select>
+                    <label class="fw-bold">Dokumen / data yang diminta ke perusahaan</label>
+                    <textarea id="swJedaDok" class="form-control form-control-sm" rows="3" placeholder="Contoh: bukti pembelian bahan baku, laporan produksi, nota..."></textarea>
+                </div>`,
+                showCancelButton: true, confirmButtonText: "Stop SLA", cancelButtonText: "Batal", confirmButtonColor: "#dc3545",
+                focusConfirm: false,
+                preConfirm: () => {
+                    const tgl = document.getElementById("swJedaTgl").value;
+                    const alasan = document.getElementById("swJedaAlasan").value;
+                    const dok = document.getElementById("swJedaDok").value.trim();
+                    if (!tgl) { Swal.showValidationMessage("Tanggal Stop wajib diisi."); return false; }
+                    if (dok.length < 3) { Swal.showValidationMessage("Sebutkan dokumen/data yang diminta ke perusahaan."); return false; }
+                    return { tgl, alasan, dok };
+                }
+            }).then(res => {
+                if (!res.isConfirmed) return;
+                btn.disabled = true;
+                google.script.run
+                  .withSuccessHandler(() => selesaiJeda(btn, id, "SLA di-STOP. Waktu tunggu perusahaan tidak dihitung sebagai SLA LVI."))
+                  .withFailureHandler(e => { Swal.fire("Gagal", e.message, "error"); btn.disabled = false; })
+                  .toggleJedaSLA(id, true, res.value.tgl, { alasan: res.value.alasan, dokumen: res.value.dok, user: namaUser });
+            });
+        } else {
+            // ---------- START ----------
+            Swal.fire({
+                title: "Start SLA",
+                html: `<div class="text-start small">
+                    <div class="mb-2 text-muted">${jedaEsc(p.perusahaan)} (ID: ${jedaEsc(p.id)}), STOP sejak ${fmt(p.tglMulaiPending)}</div>
+                    <label class="fw-bold">Tanggal dokumen dinyatakan lengkap</label>
+                    <input id="swJedaTgl" type="date" class="form-control form-control-sm mb-2" value="${today}" max="${today}">
+                    <label class="fw-bold">Catatan (opsional)</label>
+                    <textarea id="swJedaCat" class="form-control form-control-sm" rows="2" placeholder="Contoh: dokumen diterima via email/WA, sudah dicek lengkap"></textarea>
+                </div>`,
+                showCancelButton: true, confirmButtonText: "Start SLA", cancelButtonText: "Batal", confirmButtonColor: "#198754",
+                focusConfirm: false,
+                preConfirm: () => {
+                    const tgl = document.getElementById("swJedaTgl").value;
+                    if (!tgl) { Swal.showValidationMessage("Tanggal dokumen lengkap wajib diisi."); return false; }
+                    return { tgl, cat: document.getElementById("swJedaCat").value.trim() };
+                }
+            }).then(res => {
+                if (!res.isConfirmed) return;
+                btn.disabled = true;
+                google.script.run
+                  .withSuccessHandler(r => selesaiJeda(btn, id, "SLA di-START kembali. Waktu tunggu " + ((r && r.hariJeda!=null) ? r.hariJeda : 0) + " hari kerja sudah dikeluarkan dari SLA LVI."))
+                  .withFailureHandler(e => { Swal.fire("Gagal", e.message, "error"); btn.disabled = false; })
+                  .toggleJedaSLA(id, false, res.value.tgl, { catatan: res.value.cat, user: namaUser });
+            });
+        }
+    }
+
+    // --- UPDATE: TOGGLE LOGIC (UPLOAD HANYA MUNCUL DI SERTIFIKAT TERBIT) ---
+    function toggleFormUI(){ 
+        const v = document.getElementById("ddStatus").value; 
+        const ba = document.getElementById("boxAssign"); 
+        const bf = document.getElementById("boxFinal"); 
+        const bu = document.getElementById("boxUpload"); // Target Element
+        const iv = document.getElementById("inpVerifDropdown"); 
+        const iq = document.getElementById("inpQCDropdown"); 
+        
+        // Logic Assign
+        if(ba){ 
+            if(v === "Perusahaan Kirim Dokumen" && USER.role === "Admin"){ 
+                ba.classList.remove("hidden"); iv.required = true; iq.required = true; 
+            } else { 
+                ba.classList.add("hidden"); iv.required = false; iq.required = false; 
+            } 
+        } 
+        
+        // Logic Final Stage (Sertifikat)
+        const isFinal = (v === "Sertifikat Terbit");
+        bf.classList.toggle("hidden", !isFinal);
+        
+        // Logic Upload Box (Hanya muncul jika Sertifikat Terbit)
+        if(bu) {
+            bu.classList.toggle("hidden", !isFinal);
+        }
+    }
+
+    function handleInput(e){ e.preventDefault(); runAct(e.target,"simpanProyekBaru", "Data Tersimpan"); }
+    function runAct(f,m,msg){ const b=f.querySelector("button"); b.disabled=true; b.innerText="Processing..."; google.script.run.withSuccessHandler(()=>{ Swal.fire("Sukses",msg,"success"); f.reset(); loadData(); b.disabled=false; b.innerText="Simpan"; }).withFailureHandler(e=>{ Swal.fire("Gagal",e.message,"error"); b.disabled=false; })[m](f); }
+    function del(id){ Swal.fire({title:'Hapus?',icon:'warning',showCancelButton:true}).then(r=>{if(r.isConfirmed) google.script.run.withSuccessHandler(()=>{Swal.fire('Deleted','','success');loadData()}).hapusDataProyek(id);}); }
+    function openPassModal(){ new bootstrap.Modal(document.getElementById('modalPass')).show(); }
+    function handlePass(e){ e.preventDefault(); const o=document.getElementById("pOld").value, n=document.getElementById("pNew").value; google.script.run.withSuccessHandler(m=>{ Swal.fire("Sukses",m,"success").then(()=>doLogout()) }).withFailureHandler(e=>Swal.fire("Gagal",e.message,"error")).gantiPasswordUser(USER.username,o,n); }
+
+  // --- MODUL JAVASCRIPT: DATA PENAWARAN & KEUANGAN ---
+let PENAWARAN_DATA = [];
+let chartUang = null;
+
+function loadPenawaran() {
+  document.getElementById("tblPenawaran").innerHTML = "<tr><td colspan='5' class='text-center py-4'>Memuat data...</td></tr>";
+  google.script.run.withSuccessHandler(d => {
+    PENAWARAN_DATA = d;
+    renderPenawaranTable();
+    renderRekapKeuangan();
+  }).getPenawaranData();
+}
+
+// VARIABEL UNTUK PAGINATION PENAWARAN
+let currentPenawaranPage = 1;
+const itemsPerPenawaran = 5;
+
+// Fungsi Pembantu Filter
+function terapkanFilter() { currentPenawaranPage = 1; renderPenawaranTable(); }
+function resetFilter() {
+    if(document.getElementById("cariTeks")) document.getElementById("cariTeks").value = "";
+    if(document.getElementById("cariTglAwal")) document.getElementById("cariTglAwal").value = "";
+    if(document.getElementById("cariTglAkhir")) document.getElementById("cariTglAkhir").value = "";
+    terapkanFilter();
+}
+
+function renderPenawaranTable() {
+   const tb = document.getElementById("tblPenawaran");
+   const pagContainer = document.getElementById("pagPenawaran");
+   
+   if(!PENAWARAN_DATA || PENAWARAN_DATA.length === 0) { 
+       tb.innerHTML = "<tr><td colspan='7' class='text-center py-5 text-muted'>Belum ada data penawaran.</td></tr>"; 
+       if(pagContainer) pagContainer.classList.add("hidden"); return; 
+   }
+
+   let keyword = document.getElementById("cariTeks") ? document.getElementById("cariTeks").value.toLowerCase() : "";
+   
+   let dataTersaring = PENAWARAN_DATA.filter(r => {
+       let matchText = true;
+       if(r.perusahaan && r.perusahaan.toLowerCase().includes(keyword)) matchText = true;
+       else if(r.noPenawaran && r.noPenawaran.toLowerCase().includes(keyword)) matchText = true;
+       else if(keyword !== "") matchText = false;
+       return matchText;
+   });
+
+   if(dataTersaring.length === 0) {
+       tb.innerHTML = "<tr><td colspan='7' class='text-center py-5 text-danger fw-bold'><i class='fas fa-search'></i> Pencarian tidak ditemukan.</td></tr>";
+       if(pagContainer) pagContainer.classList.add("hidden"); return;
+   }
+
+   let reversedData = [...dataTersaring].reverse();
+   const totalItems = reversedData.length;
+   const totalPages = Math.ceil(totalItems / itemsPerPenawaran);
+   if (currentPenawaranPage > totalPages) currentPenawaranPage = totalPages;
+   if (currentPenawaranPage < 1) currentPenawaranPage = 1;
+   
+   const startIdx = (currentPenawaranPage - 1) * itemsPerPenawaran;
+   const endIdx = startIdx + itemsPerPenawaran;
+   const paginatedData = reversedData.slice(startIdx, endIdx);
+
+   let h = "";
+   paginatedData.forEach((r, index) => {
+       let nomorUrut = startIdx + index + 1;
+
+       let hargaGross = Number(r.hargaPenawaran) || 0;
+       let totalBayarGross = 0;
+       let detailBayar = "";
+
+       if (r.listTermin && r.listTermin.length > 0) {
+           r.listTermin.forEach(item => {
+               let nom = Number(item.nominal) || 0;
+               totalBayarGross += nom;
+               detailBayar += `<div class="text-muted mt-1" style="font-size:0.75rem;"><i class="fas fa-money-bill-wave text-success"></i> T${item.termin} (${item.tanggal || '-'}): Rp ${nom.toLocaleString('id-ID')}</div>`;
+           });
+       } else {
+           let b1 = Number(r.nominalBayar1) || 0;
+           totalBayarGross = b1;
+           if(b1 > 0) detailBayar += `<div class="text-muted mt-1" style="font-size:0.75rem;"><i class="fas fa-money-bill-wave text-success"></i> Pembayaran: Rp ${b1.toLocaleString('id-ID')}</div>`;
+           else detailBayar = `<span class="text-muted" style="font-size:0.75rem;">Belum ada cicilan</span>`;
+       }
+
+       let sisaGross = hargaGross - totalBayarGross;
+       let btnRevisiBayar = (r.listTermin && r.listTermin.length > 0)
+           ? `<button class="btn btn-sm btn-outline-secondary mt-2 w-100" style="font-size:0.7rem;" title="Revisi pembayaran yang sudah diinput" onclick="revisiPembayaranUI('${r.noPenawaran}')"><i class="fas fa-pen me-1"></i>Revisi Pembayaran</button>`
+           : '';
+
+       let sumberKlien = r.sumber || "BBSPJPPI";
+       let rasio = (sumberKlien.includes("BBLM") || sumberKlien.includes("BBKB")) ? 0.4 : 1.0;
+       let labelRasio = (rasio === 0.4) ? `<span class="badge bg-warning text-dark border border-warning mt-1"><i class="fas fa-handshake"></i> ${sumberKlien} (Hak 40%)</span>` : `<span class="badge bg-primary text-white mt-1"><i class="fas fa-building"></i> ${sumberKlien} (100%)</span>`;
+       
+       let hakPotensi = hargaGross * rasio;
+       let hakDiterima = totalBayarGross * rasio;
+
+       let statusBayar = r.status || "Belum Bayar";
+       let statClass = statusBayar.includes("Lunas") ? "bg-success" : (statusBayar.includes("Sebagian") ? "bg-warning text-dark" : "bg-danger");
+       
+       let delBtn = `<button class="btn btn-sm btn-outline-danger ms-1 px-2 shadow-sm" title="Hapus" onclick="hapusPenawaran('${r.noPenawaran}')"><i class="fas fa-trash"></i></button>`;
+       let btnSert = (statusBayar.includes("Sebagian") || statusBayar.includes("Lunas")) ? 
+            `<button class="btn btn-sm btn-outline-info ms-1 px-2 shadow-sm" title="Input Sertifikat & Verlap" onclick="bukaModalSertifikat('${r.noPenawaran}')"><i class="fas fa-certificate"></i></button>` : '';
+
+       let actBtn = statusBayar.includes("Lunas") ? 
+            `<div class="d-flex justify-content-center align-items-center"><div class="text-success fw-bold text-center me-1"><i class="fas fa-check-circle fs-5"></i><br><small>LUNAS</small></div> ${btnSert} ${delBtn}</div>` : 
+            `<div class="d-flex justify-content-center align-items-center"><button class="btn btn-sm btn-success fw-bold shadow-sm" onclick="inputPembayaran('${r.noPenawaran}', ${sisaGross})"><i class="fas fa-plus"></i></button> ${btnSert} ${delBtn}</div>`;
+
+       let labelWO = "";
+       if(r.noWO) {
+          labelWO = `<div class="mt-2 w-100 text-center"><span class="badge bg-dark border border-secondary shadow-sm px-2 py-1"><i class="fas fa-file-signature text-warning"></i> ${r.noWO}</span></div>`;
+       } else if(statusBayar.includes("Sebagian") || statusBayar.includes("Lunas")) {
+          labelWO = `<div class="mt-2 w-100 text-center"><button class="btn btn-sm btn-outline-primary fw-bold shadow-sm" onclick="prosesWO('${r.noPenawaran}', '${r.perusahaan}')" style="font-size:0.7rem; width: 100%;"><i class="fas fa-keyboard"></i> Input WO</button></div>`;
+       }
+       
+       // --- UI SERTIFIKAT SEJAJAR RAPI DENGAN TABEL ---
+       let opUI = `<div style="font-size:0.75rem; min-width: 220px;">`;
+       if(r.jadwalVerlap) opUI += `<div class="mb-2 text-primary"><i class="fas fa-calendar-alt me-1"></i><b>Verlap:</b> ${r.jadwalVerlap}</div>`;
+       
+       let totalTerbitSert = Number(r.totalTerbit) || 0;
+       if(totalTerbitSert > 0) {
+           // Pecah baris jika ada enter (multi sertifikat)
+           let arrNo = String(r.noSertifikat || "-").split(/\r?\n|<br>/);
+           let arrTgl = String(r.tglSertifikat || "-").split(/\r?\n|<br>/);
+           let arrNilai = String(r.nilaiTkdn || "-").split(/\r?\n|<br>/);
+           let maxLen = Math.max(arrNo.length, arrTgl.length, arrNilai.length);
+           
+           let trs = "";
+           for(let i=0; i<maxLen; i++){
+               let n = arrNo[i] || "-";
+               let t = arrTgl[i] || "-";
+               let v = arrNilai[i] || "-";
+               // Desain baris tabel mini agar sejajar sempurna
+               trs += `<tr>
+                        <td class="text-muted py-1 border-bottom fw-bold" style="width:45%; word-break: break-word;">${n}</td>
+                        <td class="text-muted py-1 border-bottom" style="width:30%">${t}</td>
+                        <td class="text-muted py-1 border-bottom text-end" style="width:25%">${v}</td>
+                      </tr>`;
+           }
+           
+           opUI += `<div class="p-2 bg-white border border-success border-opacity-25 rounded shadow-sm">
+              <div class="text-success fw-bold border-bottom border-success border-opacity-25 pb-1 mb-1">
+                <i class="fas fa-award me-1"></i>Terbit: ${totalTerbitSert} Sertifikat
+              </div>
+              <table class="table table-borderless table-sm mb-0 mt-1" style="font-size:0.7rem; table-layout:fixed; width:100%;">
+                <thead><tr class="text-dark"><th class="px-0 py-0 pb-1">Nomor</th><th class="px-0 py-0 pb-1">Tanggal</th><th class="px-0 py-0 pb-1 text-end">Nilai</th></tr></thead>
+                <tbody>${trs}</tbody>
+              </table>
+           </div>`;
+       } else { 
+           opUI += `<div class="text-muted fst-italic"><i class="fas fa-hourglass-half me-1"></i>Belum terbit</div>`; 
+       }
+       opUI += `</div>`;
+
+       h += `<tr>
+         <td class="ps-3 py-3 text-center align-middle fw-bold text-muted" style="font-size:0.9rem">${nomorUrut}</td>
+         <td style="min-width: 200px;"><div class="fw-bold text-primary" style="font-size: 0.85rem;">${r.noPenawaran || '-'}</div><div class="fw-bold text-dark">${r.perusahaan || '-'}</div><div class="text-secondary small mb-1">${r.jenis || '-'} • ${r.jmlProduk || '0'} Pdk</div>${labelRasio}</td>
+         <td class="align-middle border-start bg-light">${opUI}</td>
+         <td class="text-end align-middle border-start" style="min-width: 140px;"><div class="text-muted small mb-2">Gross: <span class="text-nowrap">Rp ${hargaGross.toLocaleString('id-ID')}</span></div><div class="text-primary fw-bold" style="font-size:0.85rem;">BBSPJPPI:<br><span class="text-nowrap fs-6">Rp ${hakPotensi.toLocaleString('id-ID')}</span></div></td>
+         <td class="text-end align-middle border-start" style="min-width: 150px;"><div class="text-muted small mb-2">Gross In: <span class="text-nowrap">Rp ${totalBayarGross.toLocaleString('id-ID')}</span></div><div class="text-success fw-bold border-bottom border-success border-opacity-25 pb-2 mb-2" style="font-size:0.85rem;">BBSPJPPI:<br><span class="text-nowrap fs-6">Rp ${hakDiterima.toLocaleString('id-ID')}</span></div>${detailBayar}${btnRevisiBayar}</td>
+         <td class="text-center align-middle border-start" style="min-width: 120px;"><span class="badge ${statClass} px-3 py-2 fs-6 mb-2">${statusBayar}</span><div class="text-danger small fw-bold">Sisa:<br><span class="text-nowrap">Rp ${sisaGross.toLocaleString('id-ID')}</span></div></td>
+         <td class="text-center pe-3 align-middle border-start bg-light" style="min-width: 110px;">
+            ${actBtn}
+            ${labelWO}
+         </td>
+       </tr>`;
+   });
+   tb.innerHTML = h;
+
+   renderPaginationPenawaran(totalPages, totalItems, startIdx + 1, Math.min(endIdx, totalItems));
+}
+
+function renderPaginationPenawaran(totalPages, totalItems, startShow, endShow) {
+    const container = document.getElementById("pagPenawaran");
+    if (!container) return;
+    if (totalPages <= 1) { container.classList.add("hidden"); return; }
+    container.classList.remove("hidden");
+    
+    let html = `<div><small class="text-muted">Menampilkan <b>${startShow}-${endShow}</b> dari <b>${totalItems}</b> penawaran</small></div><div>`;
+    html += `<button class="btn-page" onclick="changePagePenawaran(${currentPenawaranPage - 1})" ${currentPenawaranPage === 1 ? 'disabled' : ''}><i class="fas fa-chevron-left"></i></button>`;
+    for (let i = 1; i <= totalPages; i++) { 
+        html += `<button class="btn-page ${i === currentPenawaranPage ? 'active' : ''}" onclick="changePagePenawaran(${i})">${i}</button>`; 
+    } 
+    html += `<button class="btn-page" onclick="changePagePenawaran(${currentPenawaranPage + 1})" ${currentPenawaranPage === totalPages ? 'disabled' : ''}><i class="fas fa-chevron-right"></i></button></div>`;
+    container.innerHTML = html;
+}
+
+function changePagePenawaran(pageNum) { 
+    currentPenawaranPage = pageNum; 
+    renderPenawaranTable(); 
+}
+
+function renderRekapKeuangan() {
+    let totPotensi = 0; let totTerima = 0; 
+    let totHakPotensi = 0; let totHakTerima = 0;
+    
+    let monthlyGross = {}; let yearlyGross = {};
+    let monthlyNet = {}; let yearlyNet = {};
+    
+    let currentYear = new Date().getFullYear();
+    const monthNames = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Ags", "Sep", "Okt", "Nov", "Des"];
+    for(let i=1; i<=12; i++) { 
+        let key = currentYear + "-" + String(i).padStart(2,'0');
+        monthlyGross[key] = 0;
+        monthlyNet[key] = 0;
+    }
+
+    const parseTgl = (str) => {
+        if(!str) return null; 
+        
+        // 1. Jika ada garis miring, PAKSA baca sebagai format Indonesia: Tanggal/Bulan/Tahun
+        if(String(str).includes('/')) {
+            let p = String(str).split('/'); 
+            if(p.length === 3) return new Date(`${p[2]}-${p[1]}-${p[0]}`); 
+        }
+        
+        // 2. Jika format bawaan sistem (YYYY-MM-DD), baca normal
+        let d = new Date(str); 
+        if(!isNaN(d.getTime())) return d; 
+        
+        return null;
+    };
+
+    PENAWARAN_DATA.forEach(r => {
+        let sumberKlien = r.sumber || r.sumberKlien || "BBSPJPPI";
+        let rasio = (sumberKlien.includes("BBLM") || sumberKlien.includes("BBKB")) ? 0.4 : 1.0;
+        let hargaGross = Number(r.hargaPenawaran) || 0;
+        totPotensi += hargaGross;
+        totHakPotensi += (hargaGross * rasio);
+
+        let totalTerima = 0;
+        
+        let processPayment = (bayar, tgl) => {
+            if(bayar > 0 && tgl) {
+                let d = parseTgl(tgl);
+                if(d && !isNaN(d.getTime())) {
+                    let k = d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,'0'); 
+                    let yr = d.getFullYear();
+                    if(monthlyGross[k] !== undefined) {
+                        monthlyGross[k] += bayar;
+                        monthlyNet[k] += (bayar * rasio);
+                    }
+                    yearlyGross[yr] = (yearlyGross[yr]||0) + bayar;
+                    yearlyNet[yr] = (yearlyNet[yr]||0) + (bayar * rasio);
+                }
+            }
+        };
+
+        // Deteksi Data Termin Tak Terbatas
+        if (r.listTermin && r.listTermin.length > 0) {
+            r.listTermin.forEach(item => {
+                let bayar = Number(item.nominal) || 0;
+                totalTerima += bayar;
+                processPayment(bayar, item.tanggal);
+            });
+        } else {
+            // Fallback Data Lama
+            let b1 = Number(r.nominalBayar1) || 0;
+            let b2 = Number(r.nominalBayar2) || 0;
+            totalTerima = b1 + b2;
+            processPayment(b1, r.tglBayar1);
+            processPayment(b2, r.tglBayar2);
+        }
+
+        totTerima += totalTerima; 
+        totHakTerima += (totalTerima * rasio);
+    });
+
+    document.getElementById("kpPotensi").innerText = "Rp " + totPotensi.toLocaleString('id-ID');
+    document.getElementById("kpTerima").innerText = "Rp " + totTerima.toLocaleString('id-ID');
+    document.getElementById("kpHakPotensi").innerText = "BBSPJPPI: Rp " + totHakPotensi.toLocaleString('id-ID');
+    document.getElementById("kpHakTerima").innerText = "BBSPJPPI: Rp " + totHakTerima.toLocaleString('id-ID');
+
+    let modeWaktu = document.getElementById("selChartUang") ? document.getElementById("selChartUang").value : "bulanan";
+    let modeJenis = document.getElementById("selChartJenis") ? document.getElementById("selChartJenis").value : "net";
+    
+    let sourceMonthly = (modeJenis === "net") ? monthlyNet : monthlyGross;
+    let sourceYearly = (modeJenis === "net") ? yearlyNet : yearlyGross;
+    let labelGrafik = (modeJenis === "net") ? 'BBSPJPPI Nett (Rp)' : 'Gross Kotor (Rp)';
+    let warnaGrafik = (modeJenis === "net") ? '#2ed8b6' : '#ffb64d'; 
+
+    let labels = []; let dataChart = [];
+    if(modeWaktu === "bulanan") {
+        Object.keys(sourceMonthly).sort().forEach(k => {
+            labels.push(monthNames[parseInt(k.split("-")[1]) - 1]);
+            dataChart.push(sourceMonthly[k]);
+        });
+    } else {
+        warnaGrafik = (modeJenis === "net") ? '#4099ff' : '#ff5370'; 
+        let sortedKeys = Object.keys(sourceYearly).sort();
+        if(sortedKeys.length === 0) { labels = [currentYear]; dataChart = [0]; }
+        else sortedKeys.forEach(k => { labels.push(k); dataChart.push(sourceYearly[k]); });
+    }
+
+    setTimeout(() => {
+        const chartWrapper = document.getElementById("chartWrapper");
+        if(!chartWrapper) return;
+        
+        chartWrapper.innerHTML = '<canvas id="chartKeuangan"></canvas>';
+        const ctx = document.getElementById("chartKeuangan").getContext('2d');
+        
+        chartUang = new Chart(ctx, {
+            type: 'bar',
+            data: { labels: labels, datasets: [{ label: labelGrafik, data: dataChart, backgroundColor: warnaGrafik, borderRadius: 4 }] },
+            options: { 
+                maintainAspectRatio: false, responsive: true,
+                plugins: { 
+                    legend: { display: false }, 
+                    datalabels: { 
+                        align:'end', anchor:'end', color:'#333', font:{size:9, weight:'bold'}, 
+                        formatter: (v) => {
+                            if(v >= 1000000000) return (v/1000000000).toFixed(1) + ' M';
+                            if(v >= 1000000) return (v/1000000).toFixed(1) + ' Jt';
+                            return v > 0 ? v.toLocaleString('id-ID') : ''; 
+                        } 
+                    } 
+                },
+                scales: { y: { display: false, min: 0 }, x: { grid: {display:false}, ticks: {font:{size:10}} } }
+            }
+        });
+    }, 400); 
+}
+
+// FITUR ASISTEN INPUT NOMINAL (Titik Otomatis & Terbilang Juta/Milyar)
+function cekNominal(inputElem, helperId) {
+    // 1. Bersihkan semua karakter selain angka
+    let val = inputElem.value.replace(/[^0-9]/g, '');
+    
+    // Jika kosong, hilangkan teks asisten
+    if(!val) {
+        inputElem.value = '';
+        if(document.getElementById(helperId)) document.getElementById(helperId).innerText = '';
+        return;
+    }
+    
+    // 2. Berikan pemisah ribuan otomatis (Titik)
+    inputElem.value = val.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    
+    // 3. Terjemahkan ke teks bacaan (Juta/Milyar)
+    let num = parseInt(val);
+    let txt = "";
+    if(num >= 1000000000) txt = (num / 1000000000).toLocaleString('id-ID') + " Milyar";
+    else if(num >= 1000000) txt = (num / 1000000).toLocaleString('id-ID') + " Juta";
+    else if(num >= 1000) txt = (num / 1000).toLocaleString('id-ID') + " Ribu";
+    
+    // Tampilkan di layar
+    if(document.getElementById(helperId)) {
+        document.getElementById(helperId).innerText = txt ? "Maksud Anda: " + txt + " ?" : "";
+    }
+}
+
+function handleInputPenawaran(e) {
+    e.preventDefault(); 
+    const form = e.target;
+    const b = form.querySelector("button"); 
+    b.disabled = true; 
+    b.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i> Memproses...';
+    
+    google.script.run
+        .withSuccessHandler(function(msg) {
+            b.disabled = false;
+            b.innerHTML = '<i class="fas fa-save me-1"></i> Simpan';
+            Swal.fire("Berhasil!", "Data Penawaran Disimpan", "success");
+            form.reset();
+            loadPenawaran(); // Refresh tabel setelah simpan
+        })
+        .withFailureHandler(function(err) {
+            b.disabled = false;
+            b.innerHTML = '<i class="fas fa-save me-1"></i> Simpan';
+            Swal.fire("Gagal!", err.message, "error");
+        })
+        .simpanPenawaranBaru(form); // <--- UBAH NAMA FUNGSINYA DI SINI
+}
+
+async function bukaModalSertifikat(noPen) {
+   let r = PENAWARAN_DATA.find(x => x.noPenawaran === noPen);
+   if(!r) return;
+   
+   const { value: formValues } = await Swal.fire({
+     title: 'Data Operasional & Sertifikat',
+     width: '650px',
+     html: `
+       <div class="text-start" style="font-size:0.85rem;">
+         <div class="alert alert-info py-2 mb-3"><i class="fas fa-info-circle"></i> <b>PT:</b> ${r.perusahaan}<br>Gunakan tombol <b>Enter</b> di keyboard jika sertifikat lebih dari 1 produk agar teks bersusun ke bawah.</div>
+         
+         <div class="row g-2 mb-3">
+           <div class="col-8">
+             <label class="fw-bold">Jadwal Verlap</label>
+             <input id="swal-verlap" class="form-control form-control-sm" type="text" value="${r.jadwalVerlap}" placeholder="Contoh: 12-15 Maret 2026">
+           </div>
+           <div class="col-4">
+             <label class="fw-bold">Jml Sert. Terbit</label>
+             <input id="swal-totSert" class="form-control form-control-sm text-center fw-bold text-success" type="number" value="${r.totalTerbit}" placeholder="0">
+           </div>
+         </div>
+
+         <div class="row g-2">
+           <div class="col-5">
+             <label class="fw-bold">No. Sertifikat</label>
+             <textarea id="swal-noSert" class="form-control form-control-sm" rows="4" placeholder="Sertifikat 1\nSertifikat 2">${r.noSertifikat.replace(/<br>/g, '\n')}</textarea>
+           </div>
+           <div class="col-4">
+             <label class="fw-bold">Tanggal Terbit</label>
+             <textarea id="swal-tglSert" class="form-control form-control-sm" rows="4" placeholder="12/03/2026\n13/03/2026">${r.tglSertifikat.replace(/<br>/g, '\n')}</textarea>
+           </div>
+           <div class="col-3">
+             <label class="fw-bold">Nilai (%)</label>
+             <textarea id="swal-nilaiSert" class="form-control form-control-sm" rows="4" placeholder="40.50\n35.00">${r.nilaiTkdn.replace(/<br>/g, '\n')}</textarea>
+           </div>
+         </div>
+       </div>
+     `,
+     focusConfirm: false, showCancelButton: true, confirmButtonText: '<i class="fas fa-save"></i> Simpan', confirmButtonColor: '#0d6efd',
+     preConfirm: () => {
+       return {
+         noPenawaran: noPen,
+         jadwalVerlap: document.getElementById('swal-verlap').value,
+         totalTerbit: document.getElementById('swal-totSert').value,
+         noSertifikat: document.getElementById('swal-noSert').value,
+         tglSertifikat: document.getElementById('swal-tglSert').value,
+         nilaiTkdn: document.getElementById('swal-nilaiSert').value
+       }
+     }
+   });
+
+   if(formValues) {
+     Swal.fire({title:'Menyimpan...', allowOutsideClick:false, didOpen:()=>{Swal.showLoading()}});
+     google.script.run.withSuccessHandler(msg => { 
+        Swal.fire("Berhasil", msg, "success"); loadPenawaran(); 
+     }).withFailureHandler(err => { 
+        Swal.fire("Gagal", err.message, "error"); 
+     }).updateOperasionalPenawaran(formValues);
+   }
+}
+
+// ==========================================
+// FUNGSI INPUT PEMBAYARAN TERMIN
+// ==========================================
+async function inputPembayaran(noPen, sisaGross) {
+    const { value: formValues } = await Swal.fire({
+        title: 'Input Pembayaran Termin',
+        html: `
+          <div class="text-start" style="font-size:0.85rem;">
+            <div class="alert alert-warning py-2 mb-3">
+              <b>No Penawaran:</b> ${noPen}<br>
+              <b class="text-danger">Sisa Tagihan: Rp ${sisaGross.toLocaleString('id-ID')}</b>
+            </div>
+            
+            <label class="fw-bold mb-1">Nominal Pembayaran (Rp)</label>
+            <input id="swal-bayar" class="form-control mb-1 fw-bold text-success" type="text" placeholder="Misal: 10.000.000" oninput="cekNominal(this, 'bantuBayar')">
+            <small id="bantuBayar" class="text-danger fw-bold d-block mb-3" style="font-size:0.75rem; min-height: 15px;"></small>
+
+            <label class="fw-bold mb-1">Tanggal Pembayaran Masuk</label>
+            <input id="swal-tglBayar" class="form-control" type="date">
+          </div>
+        `,
+        focusConfirm: false,
+        showCancelButton: true,
+        confirmButtonText: '<i class="fas fa-save"></i> Simpan Pembayaran',
+        cancelButtonText: 'Batal',
+        confirmButtonColor: '#198754',
+        preConfirm: () => {
+            // Ambil dan bersihkan input nominal dari titik
+            const nominalStr = document.getElementById('swal-bayar').value;
+            const nominal = parseFloat(nominalStr.replace(/[^0-9]/g, '')) || 0;
+            const tgl = document.getElementById('swal-tglBayar').value;
+
+            if (!nominal || nominal <= 0) {
+                Swal.showValidationMessage('Nominal pembayaran tidak valid!');
+                return false;
+            }
+            if (nominal > sisaGross) {
+                Swal.showValidationMessage('Nominal melebihi sisa tagihan (Rp ' + sisaGross.toLocaleString('id-ID') + ')!');
+                return false;
+            }
+            if (!tgl) {
+                Swal.showValidationMessage('Tanggal pembayaran wajib diisi!');
+                return false;
+            }
+
+            return { noPenawaran: noPen, nominal: nominal, tglBayar: tgl };
+        }
+    });
+
+    // Jika form disubmit
+    if (formValues) {
+        Swal.fire({ title: 'Menyimpan...', allowOutsideClick: false, didOpen: () => { Swal.showLoading() } });
+        
+        // Panggil fungsi backend di Code.gs
+        google.script.run
+            .withSuccessHandler(msg => {
+                Swal.fire("Berhasil", msg, "success");
+                loadPenawaran(); // Refresh tabel dan grafik otomatis
+            })
+            .withFailureHandler(err => {
+                Swal.fire("Gagal", err.message, "error");
+            })
+            .updatePembayaran(formValues.noPenawaran, formValues.nominal, formValues.tglBayar);
+    }
+}
+
+// Mengecek apakah sebelumnya Bapak sudah login dan belum klik Logout
+document.addEventListener("DOMContentLoaded", function() {
+    let sesiTersimpan = localStorage.getItem("sesi_tkdn");
+    if (sesiTersimpan) {
+        let userData = JSON.parse(sesiTersimpan);
+        terapkanSesiLogin(userData); // Langsung tembus!
+    } else {
+        // JIKA TAMU (Belum Login): Langsung load data dashboard!
+        loadData();
+    }
+});
+
+// --- PENGINGAT MENU/TAB AKTIF ---
+// Sistem bawaan Bootstrap akan memicu event ini setiap kali tab selesai berpindah
+document.addEventListener('shown.bs.tab', function (event) {
+    // event.target adalah tombol menu yang baru saja Bapak klik
+    let idTab = event.target.getAttribute('data-bs-target');
+    if(idTab) {
+        localStorage.setItem("tab_aktif_tkdn", idTab); // Simpan ke memori browser
+    }
+});
+
+// ==========================================
+// FUNGSI REVISI PEMBAYARAN
+// ==========================================
+function tglKeISO(str) {
+    if (!str) return "";
+    str = String(str).trim();
+    if (/^\d{4}-\d{2}-\d{2}/.test(str)) return str.substring(0, 10);
+    if (str.includes('/')) {
+        const p = str.split('/');
+        if (p.length === 3 && p[2].length === 4) return `${p[2]}-${p[1].padStart(2,'0')}-${p[0].padStart(2,'0')}`;
+    }
+    const d = new Date(str);
+    if (!isNaN(d.getTime())) return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().split('T')[0];
+    return "";
+}
+
+async function revisiPembayaranUI(noPen) {
+    const r = PENAWARAN_DATA.find(x => x.noPenawaran === noPen);
+    if (!r || !r.listTermin || r.listTermin.length === 0) return Swal.fire("Info", "Belum ada pembayaran untuk direvisi.", "info");
+    const harga = Number(r.hargaPenawaran) || 0;
+    const fmtRp = (n) => Number(n).toLocaleString('id-ID');
+
+    let rowsHtml = r.listTermin.map((t, i) => `
+        <tr>
+          <td class="text-center fw-bold">T${t.termin}</td>
+          <td><input id="rv-nom-${i}" type="text" class="form-control form-control-sm fw-bold text-success" value="${fmtRp(t.nominal)}" oninput="cekNominal(this,'')"></td>
+          <td><input id="rv-tgl-${i}" type="date" class="form-control form-control-sm" value="${tglKeISO(t.tanggal)}"></td>
+          <td class="text-center"><input id="rv-del-${i}" type="checkbox" class="form-check-input"></td>
+        </tr>`).join("");
+
+    const { value: hasil } = await Swal.fire({
+        title: 'Revisi Pembayaran',
+        width: '700px',
+        html: `
+          <div class="text-start" style="font-size:0.85rem;">
+            <div class="alert alert-warning py-2 mb-2"><b>${r.noPenawaran}</b> - ${r.perusahaan}<br>
+              Harga penawaran: <b>Rp ${fmtRp(harga)}</b></div>
+            <table class="table table-sm align-middle mb-2">
+              <thead class="table-light"><tr><th class="text-center">Termin</th><th>Nominal (Rp)</th><th>Tanggal Masuk</th><th class="text-center">Hapus</th></tr></thead>
+              <tbody>${rowsHtml}</tbody>
+            </table>
+            <label class="fw-bold mb-1">Alasan revisi <span class="text-danger">*</span></label>
+            <input id="rv-alasan" class="form-control form-control-sm" placeholder="Contoh: salah ketik nominal / salah tanggal">
+            <div class="text-muted mt-2" style="font-size:0.72rem;">Termin yang dihapus akan membuat nomor termin berikutnya otomatis menyesuaikan. Semua perubahan dicatat di sheet RiwayatRevisiPembayaran.</div>
+          </div>`,
+        focusConfirm: false, showCancelButton: true,
+        confirmButtonText: '<i class="fas fa-save"></i> Simpan Revisi', cancelButtonText: 'Batal', confirmButtonColor: '#198754',
+        preConfirm: () => {
+            const alasan = document.getElementById('rv-alasan').value.trim();
+            let perubahan = [];
+            let totalAkhir = 0;
+            for (let i = 0; i < r.listTermin.length; i++) {
+                const t = r.listTermin[i];
+                const hapus = document.getElementById('rv-del-' + i).checked;
+                const nom = parseFloat(document.getElementById('rv-nom-' + i).value.replace(/[^0-9]/g, '')) || 0;
+                const tgl = document.getElementById('rv-tgl-' + i).value;
+                if (hapus) { perubahan.push({ termin: t.termin, hapus: true }); continue; }
+                if (nom <= 0) { Swal.showValidationMessage('Nominal Termin ' + t.termin + ' tidak valid!'); return false; }
+                if (!tgl) { Swal.showValidationMessage('Tanggal Termin ' + t.termin + ' wajib diisi!'); return false; }
+                totalAkhir += nom;
+                if (nom !== Number(t.nominal) || tgl !== tglKeISO(t.tanggal)) {
+                    perubahan.push({ termin: t.termin, nominal: nom, tglBayar: tgl, hapus: false });
+                }
+            }
+            if (perubahan.length === 0) { Swal.showValidationMessage('Belum ada yang diubah.'); return false; }
+            if (totalAkhir > harga) { Swal.showValidationMessage('Total pembayaran (Rp ' + fmtRp(totalAkhir) + ') melebihi harga penawaran!'); return false; }
+            if (alasan.length < 3) { Swal.showValidationMessage('Alasan revisi wajib diisi!'); return false; }
+            return { perubahan, alasan };
+        }
+    });
+
+    if (hasil) {
+        Swal.fire({ title: 'Menyimpan revisi...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+        google.script.run
+            .withSuccessHandler(msg => { Swal.fire("Berhasil", msg, "success"); loadPenawaran(); })
+            .withFailureHandler(err => Swal.fire("Gagal", err.message, "error"))
+            .revisiPembayaran(noPen, hasil.perubahan, hasil.alasan, (USER && USER.nama) ? USER.nama : "");
+    }
+}
+
+// ==========================================
+// MENU BEBAN VERIFIKATOR
+// ==========================================
+let chartBeban = null;
+let BEBAN_LIST = [];
+
+function loadBeban() {
+    google.script.run.withSuccessHandler(d => { DATA = d; renderBeban(); }).getDataDashboard();
+}
+
+function renderBeban() {
+    const nm = (n) => String(n || "").trim();
+
+    // Isi pilihan tahun (berdasarkan tanggal sertifikat terbit)
+    const selTahun = document.getElementById("bebanTahun");
+    const dipilih = selTahun.value || "SEMUA";
+    const tahunSet = new Set();
+    DATA.forEach(r => {
+        if (r.sla === "SELESAI") { const t = parseDate(r.tglSertif); if (t) tahunSet.add(t.getFullYear()); }
+    });
+    selTahun.innerHTML = '<option value="SEMUA">Semua Tahun</option>' +
+        [...tahunSet].sort((a, b) => b - a).map(y => `<option value="${y}">${y}</option>`).join("");
+    selTahun.value = (dipilih === "SEMUA" || tahunSet.has(Number(dipilih))) ? dipilih : "SEMUA";
+    const filterTahun = selTahun.value;
+
+    // Kelompokkan pekerjaan per verifikator (verifikator tanpa pekerjaan tetap tampil)
+    const peta = {};
+    const ambil = (n) => {
+        const k = nm(n), lk = k.toLowerCase();
+        if (!peta[lk]) peta[lk] = { nama: k, aktif: [], verlap: [], atensi: 0, selesai: [], semua: [] };
+        return peta[lk];
+    };
+    (MASTER_VERIF || []).forEach(n => { if (nm(n)) ambil(n); });
+
+    let belumDitunjuk = 0;
+    DATA.forEach(r => {
+        const v = nm(r.verifikator);
+        const aktif = r.sla !== "SELESAI" && r.sla !== "DITOLAK";
+        if (!v || v === "-") { if (aktif) belumDitunjuk++; return; }
+        const p = ambil(v);
+        p.semua.push(r);
+        if (aktif) {
+            p.aktif.push(r);
+            if (r.tahapan === "Verifikasi Lapangan") p.verlap.push(r);
+            if (r.grandStatus === "WARNING" || r.grandStatus === "OVERDUE") p.atensi++;
+        } else if (r.sla === "SELESAI") {
+            if (filterTahun === "SEMUA") p.selesai.push(r);
+            else { const t = parseDate(r.tglSertif); if (t && String(t.getFullYear()) === filterTahun) p.selesai.push(r); }
+        }
+    });
+
+    BEBAN_LIST = Object.values(peta).sort((a, b) => (b.aktif.length - a.aktif.length) || a.nama.localeCompare(b.nama));
+
+    // Kartu ringkasan
+    document.getElementById("bbJmlVerif").innerText = BEBAN_LIST.length;
+    document.getElementById("bbTotAktif").innerText = BEBAN_LIST.reduce((s, p) => s + p.aktif.length, 0);
+    document.getElementById("bbTotVerlap").innerText = BEBAN_LIST.reduce((s, p) => s + p.verlap.length, 0);
+    document.getElementById("bbBelum").innerText = belumDitunjuk;
+
+    // Tabel
+    const tb = document.getElementById("tblBeban");
+    if (BEBAN_LIST.length === 0) {
+        tb.innerHTML = "<tr><td colspan='7' class='text-center py-5 text-muted'>Belum ada data verifikator.</td></tr>";
+    } else {
+        tb.innerHTML = BEBAN_LIST.map((p, i) => {
+            const chips = p.verlap.length
+                ? p.verlap.map(r => `<span class="badge bg-info-subtle text-dark border me-1 mb-1" title="ID: ${jedaEsc(r.id)} | Verlap: ${fmt(r.tglVerif)}">${jedaEsc(r.perusahaan)}</span>`).join("")
+                : '<span class="text-muted fst-italic">-</span>';
+            return `<tr>
+              <td class="ps-3 text-center fw-bold text-muted">${i + 1}</td>
+              <td class="fw-bold text-dark"><i class="fas fa-user-tie text-primary me-2"></i>${jedaEsc(p.nama)}</td>
+              <td class="text-center"><span class="badge ${p.aktif.length ? 'bg-warning text-dark' : 'bg-light text-muted border'} fs-6">${p.aktif.length}</span></td>
+              <td>${chips}</td>
+              <td class="text-center">${p.atensi ? `<span class="badge bg-danger">${p.atensi}</span>` : '<span class="text-muted">0</span>'}</td>
+              <td class="text-center"><span class="badge bg-success fs-6">${p.selesai.length}</span></td>
+              <td class="text-center pe-3"><button class="btn btn-sm btn-light" title="Lihat semua pekerjaan" onclick="detailBeban(${i})"><i class="fas fa-eye"></i></button></td>
+            </tr>`;
+        }).join("");
+    }
+
+    // Grafik
+    const wrap = document.getElementById("bbChartWrap");
+    wrap.style.height = Math.max(200, BEBAN_LIST.length * 42 + 60) + "px";
+    if (chartBeban) { chartBeban.destroy(); chartBeban = null; }
+    chartBeban = new Chart(document.getElementById("chBeban"), {
+        type: 'bar',
+        data: {
+            labels: BEBAN_LIST.map(p => p.nama),
+            datasets: [
+                { label: 'Sedang Dikerjakan', data: BEBAN_LIST.map(p => p.aktif.length), backgroundColor: '#FFB64D', borderRadius: 4 },
+                { label: 'Sedang Verlap', data: BEBAN_LIST.map(p => p.verlap.length), backgroundColor: '#4099ff', borderRadius: 4 },
+                { label: 'Selesai', data: BEBAN_LIST.map(p => p.selesai.length), backgroundColor: '#2ed8b6', borderRadius: 4 }
+            ]
+        },
+        options: {
+            indexAxis: 'y', maintainAspectRatio: false,
+            scales: { x: { beginAtZero: true, ticks: { precision: 0 } }, y: { grid: { display: false } } },
+            plugins: {
+                legend: { position: 'bottom' },
+                datalabels: { anchor: 'end', align: 'end', color: '#333', font: { weight: 'bold', size: 10 }, formatter: v => v > 0 ? v : '' }
+            }
+        }
+    });
+}
+
+function detailBeban(i) {
+    const p = BEBAN_LIST[i];
+    if (!p) return;
+    const daftar = [...p.semua].sort((a, b) => {
+        const aa = (a.sla !== "SELESAI" && a.sla !== "DITOLAK") ? 0 : 1;
+        const bb = (b.sla !== "SELESAI" && b.sla !== "DITOLAK") ? 0 : 1;
+        return aa - bb;
+    });
+    const rows = daftar.map(r => {
+        let status;
+        if (r.sla === "SELESAI") status = '<span class="badge bg-success">Selesai</span>';
+        else if (r.sla === "DITOLAK") status = '<span class="badge bg-dark">Ditolak</span>';
+        else status = `<span class="badge bg-warning text-dark">${jedaEsc(r.tahapan)}</span>${r.jedaAktif ? ' <span class="badge bg-secondary">Stop SLA</span>' : ''}`;
+        return `<tr>
+          <td class="text-nowrap">${jedaEsc(r.id)}</td>
+          <td>${jedaEsc(r.perusahaan)}<div class="text-muted" style="font-size:0.7rem">${jedaEsc(r.jenis)}</div></td>
+          <td>${status}</td>
+          <td class="text-nowrap">${fmt(r.tglVerif)}</td>
+          <td class="text-nowrap">${r.sla === "SELESAI" ? fmt(r.tglSertif) : "-"}</td>
+        </tr>`;
+    }).join("");
+    Swal.fire({
+        title: jedaEsc(p.nama),
+        width: '900px',
+        html: `<div class="text-start small mb-2">Sedang dikerjakan: <b>${p.aktif.length}</b> | Sedang verlap: <b>${p.verlap.length}</b> | Selesai (filter tahun): <b>${p.selesai.length}</b></div>
+          <div class="table-responsive" style="max-height:420px; overflow-y:auto;">
+            <table class="table table-sm table-hover text-start" style="font-size:0.8rem">
+              <thead class="table-light"><tr><th>ID</th><th>Perusahaan</th><th>Status / Tahapan</th><th>Tgl Verlap</th><th>Tgl Sertifikat</th></tr></thead>
+              <tbody>${rows || '<tr><td colspan="5" class="text-center text-muted">Belum ada pekerjaan.</td></tr>'}</tbody>
+            </table>
+          </div>`,
+        confirmButtonText: 'Tutup'
+    });
+}
+
+// ==========================================
+// HAPUS PENAWARAN (sebelumnya belum ada fungsinya)
+// ==========================================
+function hapusPenawaran(noPen) {
+    const r = (PENAWARAN_DATA || []).find(x => x.noPenawaran === noPen);
+    const adaBayar = r && r.listTermin && r.listTermin.length > 0;
+    const peringatan = adaBayar
+        ? `<div class="text-danger small mt-2"><b>Perhatian:</b> penawaran ini sudah memiliki ${r.listTermin.length} catatan pembayaran. Catatan pembayaran di sheet DataPembayaran TIDAK ikut terhapus.</div>`
+        : '';
+    Swal.fire({
+        title: 'Hapus penawaran?',
+        html: `<div class="small">No Penawaran: <b>${jedaEsc(noPen)}</b>${r ? '<br>' + jedaEsc(r.perusahaan) : ''}<br>Tindakan ini tidak dapat dibatalkan.</div>${peringatan}`,
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonText: 'Ya, hapus',
+        cancelButtonText: 'Batal',
+        confirmButtonColor: '#dc3545'
+    }).then(res => {
+        if (!res.isConfirmed) return;
+        Swal.fire({ title: 'Menghapus...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+        google.script.run
+            .withSuccessHandler(msg => { Swal.fire("Berhasil", msg, "success"); loadPenawaran(); })
+            .withFailureHandler(err => Swal.fire("Gagal", err.message, "error"))
+            .hapusDataPenawaran(noPen);
+    });
+}
+
+// ==========================================
+// MENU UPDATE PROGRESS: segarkan daftar proyek (sebelumnya belum ada fungsinya)
+// ==========================================
+function loadProjectOptions() {
+    // loadData -> procData -> filterData -> updateDD mengisi ulang dropdown proyek
+    loadData();
+}
+
+async function prosesWO(noPen, namaPT) {
+  const { value: formValues } = await Swal.fire({
+    title: 'Terbitkan Working Order',
+    html: `
+      <div class="text-start" style="font-size: 0.9rem;">
+        <div class="alert alert-info py-2 mb-3">Masukkan data operasional untuk <b>${namaPT}</b></div>
+        
+        <label class="fw-bold text-success mb-1"><i class="fas fa-globe me-1"></i> ID Proyek (No SIINas)</label>
+        <input id="swal-idProyek" class="form-control mb-3 border-success" placeholder="Contoh: 102938 / P-2026...">
+        
+        <label class="fw-bold text-primary mb-1"><i class="fas fa-file-signature me-1"></i> No Work Order (Internal Balai)</label>
+        <input id="swal-noWO" class="form-control border-primary" placeholder="Contoh: WO/BBSPJPPI/02-2026/001">
+      </div>
+    `,
+    focusConfirm: false,
+    showCancelButton: true,
+    confirmButtonColor: '#0d6efd',
+    cancelButtonColor: '#6c757d',
+    confirmButtonText: '<i class="fas fa-paper-plane"></i> Terbitkan & Kirim',
+    preConfirm: () => {
+      const idProyek = document.getElementById('swal-idProyek').value;
+      const noWO = document.getElementById('swal-noWO').value;
+      if (!idProyek || !noWO) {
+        Swal.showValidationMessage('ID Proyek SIINas dan No WO wajib diisi keduanya!');
+      }
+      return { idProyek: idProyek, noWO: noWO };
+    }
+  });
+
+  if (formValues) {
+    Swal.fire({title:'Menyatukan Data...', html:'Mengirim ke Tim Teknis', allowOutsideClick:false, didOpen:()=>{Swal.showLoading()}});
+    google.script.run.withSuccessHandler(msg => {
+      Swal.fire('Berhasil!', msg, 'success');
+      loadPenawaran(); // Refresh tabel
+    }).withFailureHandler(err => {
+      Swal.fire('Gagal', err.message, 'error');
+    }).terbitkanWorkingOrder(noPen, formValues.noWO, formValues.idProyek); // Kirim 3 data ke backend
+  }
+}
+  </script>
+</body>
+</html>

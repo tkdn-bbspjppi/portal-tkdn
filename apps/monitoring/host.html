@@ -1,0 +1,13 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Monitoring TKDN</title>
+<body style="background:#eef3f3;font-family:system-ui,sans-serif;padding:28px"><p>Memuat monitoring...</p>
+<script>
+/* Memuat index.html monitoring apa adanya, lalu menyisipkan tiruan Apps Script.
+   Code.gs dan index.html bisa diganti dengan versi terbaru tanpa diubah. */
+fetch('index.html', { cache: 'no-store' }).then(r => { if (!r.ok) throw new Error(r.status); return r.text(); }).then(html => {
+  html = html.replace(/<base target="_top">/, '').replace(/<head>/, '<head><script src="../gas-shim.js"><\/script>')
+    .replace(/<\/head>/, '<link rel="stylesheet" href="../theme/monitoring.css"><script src="../theme/monitoring.js"><\/script></head>');
+  document.open(); document.write(html); document.close();
+}).catch(e => { document.body.textContent = 'Monitoring gagal dimuat (' + e.message + '). Jalankan lewat Jalankan-Portal.bat.'; });
+</script>

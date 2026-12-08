@@ -1,0 +1,4 @@
+@import url('https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Public+Sans:wght@400;500;600;700&display=swap');
+/* Palet dan huruf bersama untuk portal dan semua aplikasi di dalamnya */
+:root{--t-petrol:#0e3b43;--t-teal:#176f6a;--t-teal-dark:#10534f;--t-mist:#eef3f3;--t-soft:#f6f9f9;--t-line:#cdd9da;--t-ink:#14262a;--t-mute:#53696e;--t-amber:#e3a21a;--t-brick:#a8392a;--t-ok:#2b7a57;
+ --t-body:"Public Sans",system-ui,"Segoe UI",sans-serif;--t-head:"Barlow Semi Condensed","Arial Narrow",sans-serif}

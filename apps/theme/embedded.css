@@ -1,0 +1,26 @@
+@import url('tokens.css');
+/* ---- Berita acara (hanya layar; isi dokumen #docPreview tidak diubah) ---- */
+html[data-app=ba]{--navy:#0e3b43;--navy-dark:#14262a;--accent:#e3a21a;--bg:#eef3f3;--border:#cdd9da;--text:#14262a;--muted:#53696e}
+html[data-app=ba] body{font-family:var(--t-body)}
+html[data-app=ba] header.app-header{background:var(--t-petrol)}
+html[data-app=ba] .btn-secondary{background:var(--t-teal)}
+html[data-app=ba] header h1{font-family:var(--t-head);font-size:22px}
+/* ---- QC ---- */
+html[data-app=qc]{--bg:#eef3f3;--card:#fff;--ink:#14262a;--muted:#53696e;--line:#cdd9da;--soft:#e6eeee;--accent:#176f6a;--ok:#2b7a57;--bad:#a8392a;--shadow:none;color-scheme:light}
+html[data-app=qc] body{font-family:var(--t-body)}
+html[data-app=qc] h1,html[data-app=qc] h2{font-family:var(--t-head)}
+/* ---- LHV (gaya inline React ditimpa) ---- */
+html[data-app=lhv] body{background:var(--t-mist)}
+html[data-app=lhv] [style*="font-family: Arial"]{font-family:var(--t-body)!important}
+html[data-app=lhv] h2,html[data-app=lhv] h3,html[data-app=lhv] h4{font-family:var(--t-head)}
+html[data-app=lhv] [style^="color: rgb(13, 71, 161)"],html[data-app=lhv] [style*="; color: rgb(13, 71, 161)"]{color:var(--t-petrol)!important}
+html[data-app=lhv] [style^="color: rgb(25, 118, 210)"],html[data-app=lhv] [style*="; color: rgb(25, 118, 210)"],
+html[data-app=lhv] [style*="; color: rgb(21, 101, 192)"],html[data-app=lhv] [style^="color: rgb(21, 101, 192)"]{color:var(--t-teal)!important}
+html[data-app=lhv] [style*="background-color: rgb(25, 118, 210)"],html[data-app=lhv] [style*="background: rgb(25, 118, 210)"],
+html[data-app=lhv] [style*="background-color: rgb(13, 71, 161)"]{background-color:var(--t-teal)!important}
+html[data-app=lhv] [style*="background-color: rgb(227, 242, 253)"]{background-color:var(--t-mist)!important}
+html[data-app=lhv] [style*="solid rgb(25, 118, 210)"],html[data-app=lhv] [style*="solid rgb(30, 136, 229)"],html[data-app=lhv] [style*="dashed rgb(30, 136, 229)"]{border-color:var(--t-teal)!important}
+html[data-app=lhv] [style*="solid rgb(144, 202, 249)"]{border-color:var(--t-line)!important}
+html[data-app=lhv] [style*="rgb(232, 245, 233)"]{background-color:var(--t-soft)!important;border-color:var(--t-line)!important}
+html[data-app=lhv] [style^="color: rgb(27, 94, 32)"],html[data-app=lhv] [style*="; color: rgb(27, 94, 32)"],
+html[data-app=lhv] [style^="color: rgb(46, 125, 50)"],html[data-app=lhv] [style*="; color: rgb(46, 125, 50)"]{color:var(--t-petrol)!important}
