@@ -575,6 +575,8 @@ async function requestNomorBA() {
     if (!lanjut) return;
   }
 
+  if (!SCRIPT_URL || !API_KEY) { alert("Penomoran otomatis belum diatur. Manajer mengisinya di portal: menu Tim dan data, bagian Penomoran BA otomatis. Atau isi nomor secara manual."); return; }
+
   // Ubah status tombol saat loading
   btn.disabled = true;
   btn.innerText = "⏳ Memproses...";

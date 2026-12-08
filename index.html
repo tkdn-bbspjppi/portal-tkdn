@@ -273,10 +273,12 @@ function loadPage(){
  return head('Kalender verlap','Kunjungan lapangan selama tiga minggu. Merah berarti jadwal bentrok.')+
  `<div class="panel scroll"><table class="cal"><tr><th>Verifikator</th>${days.map(x=>`<th class="${isWork(x)?'':'we'}">${x.getDate()}<br>${x.toLocaleDateString('id-ID',{month:'short'})}</th>`).join('')}</tr>${db.staff.filter(s=>s.v).map(s=>`<tr><td>${esc(s.name)}</td>${days.map(x=>{const hit=db.jobs.filter(j=>j.v===s.id&&j.visit===iso(x));return hit.length?`<td class="${hit.length>1?'clash':'busy'}" data-job="${hit[0].id}" title="${esc(hit.map(h=>h.company).join(', '))}">${hit.length}</td>`:`<td class="${isWork(x)?'':'we'}"></td>`}).join('')}</tr>`).join('')}</table></div>`;
 }
+const LS=k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}};
 function teamPage(){
  const man=ui.role==='Manajer';
  return head('Tim dan data','Ganti nama contoh dengan personel sebenarnya saat uji coba.')+
  `<div class="panel"><table><tr><th>Nama</th><th>Verifikator</th><th>QC</th></tr>${db.staff.map(s=>`<tr><td><input aria-label="Nama" data-staff="${s.id}" data-k="name" value="${esc(s.name)}" ${man?'':'disabled'}></td>${['v','q'].map(k=>`<td><input type="checkbox" aria-label="${k==='v'?'Verifikator':'QC'}" data-staff="${s.id}" data-k="${k}" ${s[k]?'checked':''} ${man?'':'disabled'}></td>`).join('')}</tr>`).join('')}</table>${man?'<div class="actions"><button class="btn alt" data-act="addstaff">Tambah personel</button></div>':''}</div>
+ ${man?`<div class="panel"><h2>Penomoran BA otomatis</h2><p>Isi alamat web app Apps Script penomoran dan kuncinya. Tersimpan hanya di peramban ini, tidak masuk ke GitHub. Setelah itu tombol "Ambil Nomor Otomatis" di tahap Berita acara langsung berfungsi.</p><div class="grid"><label>Alamat Apps Script (/exec)<input id="nurl" value="${esc(LS('tkdn_nomor_url'))}" placeholder="https://script.google.com/macros/s/.../exec"></label><label>Kunci API<input id="nkey" type="password" value="${esc(LS('tkdn_nomor_key'))}" autocomplete="off"></label></div><div class="actions"><button class="btn" data-act="savenomor">Simpan</button></div></div>`:''}
  <div class="panel"><h2>Data prototipe</h2><p>Data tersimpan hanya di peramban ini dan belum dibagikan antar pengguna. Unduhan JSON hanya berisi data portal, tidak termasuk isian BA, LHV, dan QC.</p><div class="actions"><button class="btn alt" data-act="export">Unduh data (JSON)</button><button class="btn danger" data-act="reset">Kembalikan data contoh</button></div></div>`;
 }
 
@@ -439,6 +441,7 @@ document.addEventListener('click',e=>{
  if(a==='return'){const j=job(),n=$('#qcnote').value.trim();if(!n)return toast('Tulis catatan QC agar verifikator tahu yang harus diperbaiki.');if(lock(j))return toast(lock(j));advance(j,'Revisi LHV',{keterangan:n});j.qcNote=n;j.returned=n;j.stage=6;ui.sel=6;log(j,'LHV dikembalikan: '+n);save();render();toast('LHV dikembalikan ke verifikator.')}
  if(a==='addstaff'){db.staff.push({id:'s'+Date.now(),name:'Personel baru '+(db.staff.length+1),v:true,q:false});save();pushUsers();render()}
  if(a==='reset'&&confirm('Semua isian akan diganti data contoh. Lanjutkan?')){Object.keys(localStorage).filter(k=>k.includes('::')).forEach(k=>localStorage.removeItem(k));indexedDB.databases?.().then(l=>l.filter(x=>x.name.startsWith('lhv_generator_db__')).forEach(x=>indexedDB.deleteDatabase(x.name)));init(true);render();toast('Data contoh dipulihkan.')}
+ if(a==='savenomor'){try{localStorage.setItem('tkdn_nomor_url',$('#nurl').value.trim());localStorage.setItem('tkdn_nomor_key',$('#nkey').value.trim())}catch(e){}return toast('Pengaturan penomoran BA disimpan.')}
  if(a==='export'){const x=document.createElement('a');x.href=URL.createObjectURL(new Blob([JSON.stringify(db,null,2)],{type:'application/json'}));x.download='data-prototipe-tkdn.json';x.click()}
 });
 document.addEventListener('submit',e=>{e.preventDefault();
