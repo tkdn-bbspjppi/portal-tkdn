@@ -28,3 +28,7 @@ Batasan prototipe
   - File Word/PDF/Excel yang dihasilkan tidak disimpan di portal.
   - Jangan memakai data perusahaan yang sebenarnya.
   - Tombol "Ambil Nomor Otomatis" pada BA memakai server penomoran asli (ada konfirmasi).
+
+
+MODE ONLINE (data bersama lewat Google Sheet)
+  Lihat apps-script/PANDUAN-ONLINE.md. Selama apps/config.js kosong, portal berjalan sebagai prototipe lokal seperti biasa.

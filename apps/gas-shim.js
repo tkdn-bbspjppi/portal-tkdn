@@ -2,7 +2,17 @@
    "Spreadsheet" disimpan di localStorage. Di server Google asli file ini tidak dipakai.
    WhatsApp (Fonnte) tidak dikirim. */
 (function () {
-  const KEY = 'tkdn_sheets_v1';
+  const CFG = window.TKDN_CONFIG || {};
+  /* mode online: data bersama lewat Google Sheet (lihat sync.js), disimpan di kunci terpisah dari prototipe lokal */
+  const ONLINE = !!(CFG.backend && location.protocol !== 'file:');
+  const KEY = ONLINE ? 'tkdn_online_v1' : 'tkdn_sheets_v1';
+  const newRid = () => 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  /* id tetap tiap baris (sejajar dengan baris), dipakai untuk sinkron */
+  const R = name => {
+    const m = (book.__rid = book.__rid || {}), n = (book[name] || []).length, a = (m[name] = m[name] || []);
+    while (a.length < n) a.push(newRid());
+    a.length = n; return a;
+  };
   const base = document.currentScript.src;
   let raw = null, book = {};
   const pack = () => JSON.stringify(book, function (k, v) { return this[k] instanceof Date ? { $d: this[k].getTime() } : v; });
@@ -10,7 +20,7 @@
     const now = localStorage.getItem(KEY);
     if (now !== raw) { raw = now; book = now ? JSON.parse(now, (k, v) => v && v.$d !== undefined ? new Date(v.$d) : v) : {}; }
   }
-  function commit() { raw = pack(); localStorage.setItem(KEY, raw); }
+  function commit() { raw = pack(); localStorage.setItem(KEY, raw); window.dispatchEvent(new Event('gas-commit')); }
   /* seperti Sheets: teks tanggal ISO menjadi tanggal, awalan ' memaksa teks */
   function cell(v) {
     if (v === undefined || v === null) return '';
@@ -55,15 +65,15 @@
       getLastRow: () => rows().length,
       getDataRange: () => range(1, 1, Math.max(1, rows().length), width()),
       getRange: range,
-      appendRow(v) { rows().push(v.map(cell)); commit(); },
-      deleteRow(n) { rows().splice(n - 1, 1); commit(); },
+      appendRow(v) { const rs = rows(); R(name); rs.push(v.map(cell)); commit(); },
+      deleteRow(n) { const rs = rows(), a = R(name); rs.splice(n - 1, 1); a.splice(n - 1, 1); commit(); },
       setFrozenRows() {}
     };
   }
   const SpreadsheetApp = {
     getActiveSpreadsheet: () => ({
       getSheetByName: n => (sync(), book[n] ? sheet(n) : null),
-      insertSheet: n => { sync(); book[n] = []; commit(); return sheet(n); }
+      insertSheet: n => { sync(); book[n] = []; (book.__rid = book.__rid || {})[n] = []; commit(); return sheet(n); }
     })
   };
   const services = {
@@ -83,7 +93,19 @@
   window.GASSHEETS = {
     ss: () => SpreadsheetApp.getActiveSpreadsheet(),
     exists: () => !!localStorage.getItem(KEY),
-    replace(name, values) { sync(); book[name] = values.map(r => r.map(cell)); commit(); },
+    replace(name, values) { sync(); book[name] = values.map(r => r.map(cell)); (book.__rid = book.__rid || {})[name] = values.map(newRid); commit(); },
+    online: ONLINE,
+    /* untuk sync.js: isi buku beserta id baris, dan penerapan perubahan dari server */
+    dump() { sync(); const o = {}; Object.keys(book).filter(k => k !== '__rid').forEach(k => { o[k] = { rows: book[k], rids: R(k).slice() }; }); return o; },
+    apply(list) {
+      sync();
+      list.forEach(c => {
+        const rows = (book[c.s] = book[c.s] || []), a = R(c.s), i = a.indexOf(c.r);
+        if (c.d) { if (i >= 0) { rows.splice(i, 1); a.splice(i, 1); } }
+        else if (i >= 0) rows[i] = c.v.slice(); else { rows.push(c.v.slice()); a.push(c.r); }
+      });
+      commit();
+    },
     clear() { localStorage.removeItem(KEY); raw = null; book = {}; }
   };
 
@@ -108,5 +130,5 @@
       };
     }
   });
-  window.google = { script: { get run() { return runner(); } } };
+  window.google = Object.assign(window.google || {}, { script: { get run() { return runner(); } } });
 })();

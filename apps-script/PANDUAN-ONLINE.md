@@ -1,0 +1,47 @@
+# Memasang Portal TKDN online (GitHub Pages + Google Sheet baru)
+
+Data bersama disimpan di **Google Sheet baru** (terpisah dari data lama). Pengguna masuk dengan akun Gmail yang didaftarkan manajer.
+
+## 1. Google Sheet dan skrip
+1. Buat Google Sheet kosong, misalnya "Data Portal TKDN".
+2. **Extensions > Apps Script**, hapus isi bawaan, tempel seluruh isi `apps-script/Backend.gs`, simpan.
+
+## 2. Client ID Google (untuk tombol Masuk)
+1. Buka https://console.cloud.google.com, buat proyek baru (nama bebas).
+2. **APIs & Services > OAuth consent screen**: tipe **External**, isi nama aplikasi dan email Anda. Setelah itu klik **Publish app** agar semua akun Gmail bisa masuk. Bila dibiarkan "Testing", hanya akun yang Anda daftarkan sebagai Test users (maks. 100) yang dapat masuk.
+3. **Credentials > Create credentials > OAuth client ID > Web application**.
+   - Authorized JavaScript origins: `https://tkdn-bbspjppi.github.io` (tanpa garis miring di akhir). Untuk uji lokal tambahkan `http://localhost:8000`.
+4. Salin **Client ID** (berakhiran `.apps.googleusercontent.com`). Client Secret tidak dipakai.
+
+## 3. Properti skrip
+Apps Script > **Project Settings > Script properties**:
+- `CLIENT_ID` = Client ID tadi.
+- `ADMIN_AWAL` = email Gmail manajer pertama. Hanya dipakai sekali saat daftar pengguna masih kosong.
+
+## 4. Terbitkan
+**Deploy > New deployment > Web app**: Execute as **Me**, Who has access **Anyone**. Setujui izin, lalu salin alamat `/exec` (berawalan `script.google.com`).
+Data tetap hanya terbaca oleh akun yang terdaftar: server memeriksa token login Google di setiap permintaan.
+
+## 5. Sambungkan portal
+Edit `apps/config.js` di repositori:
+```js
+window.TKDN_CONFIG = {
+  backend: 'https://script.google.com/macros/s/XXXX/exec',
+  clientId: '1234-abcd.apps.googleusercontent.com'
+};
+```
+Commit dan push. Aktifkan GitHub Pages (Settings > Pages > branch `main`, folder root).
+
+## 6. Pertama kali
+1. Manajer pertama (email `ADMIN_AWAL`) membuka portal dan masuk dengan Google. Tab data di Sheet dibuat otomatis.
+2. Di **Tim dan data**, manajer menambah email verifikator dan QC, lalu mengatur peran.
+3. Pengguna lain masuk dengan email yang didaftarkan. Email yang belum terdaftar ditolak.
+
+## Cara kerja dan batasan
+- Tiap tab di Sheet berisi kolom `rid, seq, hapus, isi (JSON)` lalu salinan nilai yang terbaca manusia. Jangan mengubah tab ini dengan tangan; ubah lewat portal.
+- Hak akses di server: verifikator dan QC hanya dapat mengubah pekerjaan mereka sendiri; penunjukan verifikator/QC, penghapusan, pengguna, dan data penawaran hanya manajer.
+- Perubahan orang lain muncul dalam sekitar 15 detik. Bila dua orang mengubah baris yang sama, perubahan yang terlambat ditolak dan data terbaru dimuat.
+- Perhitungan SLA masih berjalan di peramban (Code.gs). Server memeriksa hak akses, bukan hasil hitungan.
+- Isian BA, LHV, dan QC (draf dokumen) masih tersimpan di peramban pembuatnya; yang dibagikan adalah status dan ringkasannya. Penyimpanan berkas ke Google Drive adalah tahap berikutnya.
+- Token login Google berlaku sekitar 1 jam; setelah itu portal meminta masuk lagi.
+- Kuota Apps Script cukup untuk puluhan pengguna.

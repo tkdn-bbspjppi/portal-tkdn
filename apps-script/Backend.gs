@@ -1,0 +1,210 @@
+/**
+ * Backend portal TKDN BBSPJPPI (Google Apps Script, terikat ke Google Sheet baru).
+ *
+ * Fungsi: menyimpan data bersama di Google Sheet, memeriksa login Google (ID token),
+ * dan membatasi siapa boleh mengubah apa. Logika SLA tetap berjalan di peramban
+ * (Code.gs monitoring), server hanya menyimpan baris dan memeriksa hak akses.
+ *
+ * Properti skrip (Project Settings > Script properties):
+ *   CLIENT_ID  = OAuth Client ID web Anda (xxxx.apps.googleusercontent.com)
+ *   ADMIN_AWAL = email Gmail manajer pertama (hanya dipakai saat sheet Pengguna masih kosong)
+ *
+ * Tiap tab data: A=rid, B=seq, C=hapus(1/0), D=isi baris (JSON, sumber kebenaran), E dst=salinan terbaca.
+ */
+const TAB = {
+  Pengguna:   { cols: ['Email', 'Nama', 'Manajer', 'Verifikator', 'QC', 'No HP', 'Aktif'] },
+  DataProyek: { },
+  RiwayatJeda: { },
+  RiwayatTahapan: { },
+  PortalJob:  { cols: ['ID Proyek', 'Data alur (JSON)'], noMirror: true },
+  DataMaster: { },
+  DataPenawaran: { manajerSaja: true },
+  DataPembayaran: { manajerSaja: true },
+  RiwayatRevisiPembayaran: { manajerSaja: true }
+};
+
+function doGet() { return out_({ ok: true, pesan: 'Backend portal TKDN aktif.' }); }
+
+function doPost(e) {
+  try {
+    const req = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    const user = auth_(req.token);
+    if (req.action === 'pull') return out_(pull_(user, Number(req.since) || 0));
+    if (req.action === 'push') return out_(push_(user, req.ops || []));
+    throw gagal_('AKSI', 'Aksi tidak dikenal.');
+  } catch (err) {
+    return out_({ ok: false, kode: err.kode || 'ERR', error: err.kode ? err.message : 'Kesalahan server: ' + err });
+  }
+}
+
+/* ---------------- login dan peran ---------------- */
+function auth_(token) {
+  if (!token) throw gagal_('LOGIN', 'Belum masuk.');
+  const cache = CacheService.getScriptCache();
+  const key = 't' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, token));
+  let email = cache.get(key);
+  if (!email) {
+    const r = UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(token), { muteHttpExceptions: true });
+    if (r.getResponseCode() !== 200) throw gagal_('LOGIN', 'Sesi login tidak valid atau kedaluwarsa. Masuk lagi.');
+    const info = JSON.parse(r.getContentText());
+    const cid = PropertiesService.getScriptProperties().getProperty('CLIENT_ID');
+    if (!cid || info.aud !== cid) throw gagal_('LOGIN', 'Token bukan untuk aplikasi ini.');
+    if (String(info.email_verified) !== 'true' || !info.email) throw gagal_('LOGIN', 'Email Google belum terverifikasi.');
+    email = String(info.email).toLowerCase();
+    const sisa = Math.floor(Number(info.exp) - Date.now() / 1000);
+    cache.put(key, email, Math.max(1, Math.min(300, sisa)));
+  }
+  let u = cariUser_(email);
+  if (!u) {
+    const awal = String(PropertiesService.getScriptProperties().getProperty('ADMIN_AWAL') || '').toLowerCase();
+    const kosong = bacaTab_('Pengguna').filter(r => !r.del).length === 0;
+    if (kosong && awal && awal === email) {
+      tulisBaris_('Pengguna', null, [email, 'Manajer', true, false, false, '', true], seqBaru_());
+      u = cariUser_(email);
+    }
+  }
+  if (!u) throw gagal_('NOUSER', 'Akun ' + email + ' belum didaftarkan. Hubungi manajer.');
+  return u;
+}
+
+function cariUser_(email) {
+  const r = bacaTab_('Pengguna').find(x => !x.del && String(x.v[0]).toLowerCase() === email);
+  if (!r) return null;
+  const v = r.v;
+  if (v[6] === false || String(v[6]).toLowerCase() === 'false') return null;
+  const yes = x => x === true || String(x).toLowerCase() === 'true';
+  return { email: email, nama: String(v[1]).trim(), m: yes(v[2]), v: yes(v[3]), q: yes(v[4]) };
+}
+
+/* ---------------- sinkron ---------------- */
+function pull_(user, since) {
+  const sekarang = Number(PropertiesService.getScriptProperties().getProperty('SEQ') || 0);
+  const res = { ok: true, seq: sekarang, me: user, full: since === 0 || since > sekarang, ch: [] };
+  if (res.full) since = 0;
+  if (sekarang === since) return res;
+  Object.keys(TAB).forEach(function (s) {
+    if (TAB[s].manajerSaja && !user.m) return;
+    bacaTab_(s).forEach(function (r) {
+      if (r.seq <= since) return;
+      if (r.del && since === 0) return;
+      let v = r.v;
+      if (s === 'Pengguna' && !user.m) { v = v.slice(); v[5] = ''; }
+      res.ch.push({ s: s, r: r.rid, d: r.del ? 1 : 0, v: r.del ? null : v, q: r.seq });
+    });
+  });
+  return res;
+}
+
+function push_(user, ops) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(25000);
+  try {
+    const hasil = [];
+    const cache = {};
+    ops.forEach(function (op) {
+      try {
+        op.v = op.v ? dec_(op.v) : null;
+        const def = TAB[op.s];
+        if (!def) throw new Error('Tab tidak dikenal.');
+        if (def.manajerSaja && !user.m) throw new Error('Hanya manajer.');
+        const baris = cache[op.s] || (cache[op.s] = bacaTab_(op.s));
+        const ada = baris.find(function (r) { return r.rid === op.r; });
+        const lama = ada && !ada.del ? ada.v : null;
+        if (ada && ada.seq > (Number(op.b) || 0)) {
+          if (!op.d && lama && JSON.stringify(lama) === JSON.stringify(op.v)) { hasil.push({ r: op.r, ok: true, q: ada.seq }); return; }
+          if (op.d && ada.del) { hasil.push({ r: op.r, ok: true, q: ada.seq }); return; }
+          hasil.push({ r: op.r, s: op.s, ok: false, why: 'Sudah diubah pengguna lain.', cur: ada.del ? { d: 1 } : { d: 0, v: ada.v, q: ada.seq } });
+          return;
+        }
+        const alasan = izin_(user, op, lama);
+        if (alasan) throw new Error(alasan);
+        const q = seqBaru_();
+        if (op.d) tulisBaris_(op.s, ada, null, q, op.r);
+        else tulisBaris_(op.s, ada, op.v, q, op.r);
+        if (ada) { ada.seq = q; ada.del = !!op.d; ada.v = op.d ? null : op.v; }
+        else baris.push({ rid: op.r, seq: q, del: !!op.d, v: op.d ? null : op.v });
+        hasil.push({ r: op.r, ok: true, q: q });
+      } catch (e) {
+        hasil.push({ r: op.r, s: op.s, ok: false, why: String(e.message || e), tolak: true });
+      }
+    });
+    return { ok: true, hasil: hasil, seq: Number(PropertiesService.getScriptProperties().getProperty('SEQ') || 0) };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/* aturan hak akses; kembalikan teks alasan bila ditolak */
+function izin_(user, op, lama) {
+  if (user.m) return '';
+  const s = op.s;
+  if (s === 'Pengguna') return 'Hanya manajer yang boleh mengatur pengguna.';
+  if (s === 'DataMaster') return 'Hanya manajer.';
+  if (op.d) return 'Hanya manajer yang boleh menghapus.';
+  const milik = function (id) {
+    const p = bacaTab_('DataProyek').find(function (r) { return !r.del && String(r.v[0]) === String(id); });
+    return !!p && (String(p.v[9]).trim() === user.nama || String(p.v[10]).trim() === user.nama);
+  };
+  if (s === 'DataProyek') {
+    if (!lama) return 'Hanya manajer yang boleh menambah proyek.';
+    if (!(String(lama[9]).trim() === user.nama || String(lama[10]).trim() === user.nama)) return 'Bukan pekerjaan Anda.';
+    if (String(op.v[0]) !== String(lama[0]) || String(op.v[9] || '') !== String(lama[9] || '') || String(op.v[10] || '') !== String(lama[10] || ''))
+      return 'Penunjukan verifikator/QC hanya oleh manajer.';
+    return '';
+  }
+  if (s === 'RiwayatJeda' || s === 'RiwayatTahapan' || s === 'PortalJob') {
+    return milik(op.v[0]) ? '' : 'Bukan pekerjaan Anda.';
+  }
+  return 'Tidak diizinkan.';
+}
+
+/* ---------------- penyimpanan ---------------- */
+function tabSheet_(nama) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sh = ss.getSheetByName(nama);
+  if (!sh) {
+    sh = ss.insertSheet(nama);
+    sh.getRange(1, 1, 1, 4).setValues([['rid', 'seq', 'hapus', 'isi (JSON)']]);
+    const c = TAB[nama] && TAB[nama].cols;
+    if (c) sh.getRange(1, 5, 1, c.length).setValues([c]);
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+
+function bacaTab_(nama) {
+  const sh = tabSheet_(nama);
+  const n = sh.getLastRow();
+  if (n < 2) return [];
+  return sh.getRange(2, 1, n - 1, 4).getValues().map(function (r, i) {
+    let v = null;
+    if (!Number(r[2]) && r[3] !== '') { try { v = dec_(JSON.parse(r[3])); } catch (e) { v = null; } }
+    return { rid: String(r[0]), seq: Number(r[1]) || 0, del: Number(r[2]) === 1, v: v, baris: i + 2 };
+  }).filter(function (r) { return r.rid; });
+}
+
+function tulisBaris_(nama, ada, v, seq, ridBaru) {
+  const sh = tabSheet_(nama);
+  const baris = ada ? ada.baris : sh.getLastRow() + 1;
+  const rid = ada ? ada.rid : (ridBaru || ('r' + Utilities.getUuid().slice(0, 8)));
+  const json = v ? JSON.stringify(enc_(v)) : '';
+  sh.getRange(baris, 1, 1, 4).setValues([[rid, seq, v ? 0 : 1, json]]);
+  if (!TAB[nama].noMirror) {
+    const lebar = Math.max(sh.getLastColumn() - 4, v ? v.length : 0, 1);
+    const isi = Array.from({ length: lebar }, function (_, i) { return v ? aman_(i < v.length ? v[i] : '') : ''; });
+    sh.getRange(baris, 5, 1, lebar).setValues([isi]);
+  }
+}
+
+/* ---------------- util ---------------- */
+function seqBaru_() {
+  const p = PropertiesService.getScriptProperties();
+  const q = Number(p.getProperty('SEQ') || 0) + 1;
+  p.setProperty('SEQ', String(q));
+  return q;
+}
+function enc_(v) { return JSON.parse(JSON.stringify(v, function (k, x) { return this[k] instanceof Date ? { $d: this[k].getTime() } : x; })); }
+function dec_(v) { return JSON.parse(JSON.stringify(v), function (k, x) { return x && typeof x === 'object' && x.$d !== undefined ? new Date(x.$d) : x; }); }
+function aman_(x) { return (typeof x === 'string' && /^[=+@]/.test(x)) ? "'" + x : x; }
+function gagal_(kode, pesan) { const e = new Error(pesan); e.kode = kode; return e; }
+function out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
