@@ -305,8 +305,7 @@ function dash(){
 }
 function jobsPage(){
  const list=db.jobs.filter(mine);
- const add=ui.role==='Manajer'?`<div class="panel"><h2>Tambah permohonan</h2><form id="newjob" class="form"><label>ID proyek (SIINas)<input name="id" required></label><label>Nama perusahaan<input name="company" required></label><label>Produk<input name="product" required></label><label>ID berkas<input name="idBerkas" required></label><label>Jenis evaluasi<select name="scheme">${Object.entries(SCHEMES).map(([k,v])=>opt(k,v[0],'sendiri')).join('')}</select></label><label>Alamat pabrik<input name="address" required></label><label>Tanggal dokumen lengkap<input type="date" name="complete" value="${today()}" required></label><div class="wide"><button class="btn">Tambah permohonan</button></div></form></div>`:'';
- return head('Pekerjaan','Klik satu pekerjaan untuk membuka tahapannya.')+`<div class="panel"><h2>Menunggu tindakan Anda</h2>${jobTable(list.filter(myTurn))}</div><div class="panel"><h2>Semua pekerjaan</h2>${jobTable(list)}</div>`+add;
+ return head('Pekerjaan','Klik satu pekerjaan untuk membuka tahapannya.')+`<div class="panel"><h2>Menunggu tindakan Anda</h2>${jobTable(list.filter(myTurn))}</div><div class="panel"><h2>Semua pekerjaan</h2>${jobTable(list)}</div>${ui.role==='Manajer'?'<p class="note">Pekerjaan baru ditambahkan lewat Monitoring, menu Input proyek. Datanya otomatis tampil di sini.</p>':''}`;
 }
 function loadPage(){
  const days=[];let d=date(today());d.setDate(d.getDate()-((d.getDay()+6)%7));
@@ -502,9 +501,6 @@ document.addEventListener('submit',e=>{e.preventDefault();
  if(e.target.id==='pause')submitPause(e.target,true);
  if(e.target.id==='resume')submitPause(e.target,false);
  if(e.target.getAttribute('id')==='detail'){Object.assign(job(),Object.fromEntries(new FormData(e.target)));save();render()}
- if(e.target.getAttribute('id')==='newjob'){const d=Object.fromEntries(new FormData(e.target));const id=d.id.trim();delete d.id;
-  try{GAS.simpanProyekBaru({idProyek:id,jenisTkdn:JENIS[d.scheme],namaPerusahaan:d.company,produk:d.product,tipe:'',kbli:'',kodeHS:'',peraturan:REG,kelengkapanDokumen:[],tglMasuk:d.complete})}catch(x){return toast(x.message)}
-  db.jobs.push({id,...d,stage:0,v:'',q:'',log:[],agenda:[],attend:[],out:{}});save();openJob(id);toast('Permohonan ditambahkan. Pilih verifikatornya.')}
 });
 const kb=n=>n>1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' KB';
 function filesPanel(j){
