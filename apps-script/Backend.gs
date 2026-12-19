@@ -31,6 +31,8 @@ function doPost(e) {
     const user = auth_(req.token);
     if (req.action === 'pull') return out_(pull_(user, Number(req.since) || 0));
     if (req.action === 'push') return out_(push_(user, req.ops || []));
+    if (req.action === 'upload') return out_(upload_(user, req));
+    if (req.action === 'unduh') return out_(unduh_(user, req));
     throw gagal_('AKSI', 'Aksi tidak dikenal.');
   } catch (err) {
     return out_({ ok: false, kode: err.kode || 'ERR', error: err.kode ? err.message : 'Kesalahan server: ' + err });
@@ -141,10 +143,7 @@ function izin_(user, op, lama) {
   if (s === 'Pengguna') return 'Hanya manajer yang boleh mengatur pengguna.';
   if (s === 'DataMaster') return 'Hanya manajer.';
   if (op.d) return 'Hanya manajer yang boleh menghapus.';
-  const milik = function (id) {
-    const p = bacaTab_('DataProyek').find(function (r) { return !r.del && String(r.v[0]) === String(id); });
-    return !!p && (String(p.v[9]).trim() === user.nama || String(p.v[10]).trim() === user.nama);
-  };
+  const milik = function (id) { return milik_(user, id); };
   if (s === 'DataProyek') {
     if (!lama) return 'Hanya manajer yang boleh menambah proyek.';
     if (!(String(lama[9]).trim() === user.nama || String(lama[10]).trim() === user.nama)) return 'Bukan pekerjaan Anda.';
@@ -156,6 +155,66 @@ function izin_(user, op, lama) {
     return milik(op.v[0]) ? '' : 'Bukan pekerjaan Anda.';
   }
   return 'Tidak diizinkan.';
+}
+
+function milik_(user, id) {
+  if (user.m) return true;
+  const p = bacaTab_('DataProyek').find(function (r) { return !r.del && String(r.v[0]) === String(id); });
+  return !!p && (String(p.v[9]).trim() === user.nama || String(p.v[10]).trim() === user.nama);
+}
+
+/* ---------------- berkas di Google Drive ----------------
+ * Berkas disimpan di folder "Portal TKDN BBSPJPPI/<ID proyek>" milik pemilik skrip dan TIDAK dibagikan.
+ * Pengguna mengunduhnya lewat skrip ini setelah dicek haknya. Perlu izin Drive saat deploy pertama. */
+const MAKS_BYTE = 15 * 1024 * 1024;
+const EKSTENSI = /\.(pdf|docx?|xlsx?|png|jpe?g)$/i;
+
+function folderRoot_() {
+  const p = PropertiesService.getScriptProperties();
+  const id = p.getProperty('DRIVE_FOLDER');
+  if (id) return DriveApp.getFolderById(id);
+  const it = DriveApp.getFoldersByName('Portal TKDN BBSPJPPI');
+  const f = it.hasNext() ? it.next() : DriveApp.createFolder('Portal TKDN BBSPJPPI');
+  p.setProperty('DRIVE_FOLDER', f.getId());
+  return f;
+}
+
+function folderJob_(id) {
+  const root = folderRoot_();
+  const it = root.getFoldersByName(id);
+  return it.hasNext() ? it.next() : root.createFolder(id);
+}
+
+function idAman_(id) { id = String(id || ''); if (!/^[\w .\-\/]{1,60}$/.test(id) || id.indexOf('..') >= 0) throw gagal_('INPUT', 'ID proyek tidak valid.'); return id.replace(/\//g, '_'); }
+
+function upload_(user, req) {
+  const id = idAman_(req.id);
+  if (!milik_(user, req.id)) throw gagal_('IZIN', 'Bukan pekerjaan Anda.');
+  const nama = String(req.nama || '').replace(/[\\\/:*?"<>|\u0000-\u001f]/g, '_').slice(0, 120);
+  if (!EKSTENSI.test(nama)) throw gagal_('INPUT', 'Jenis berkas tidak diizinkan (PDF, Word, Excel, gambar).');
+  const bytes = Utilities.base64Decode(String(req.data || ''));
+  if (!bytes.length || bytes.length > MAKS_BYTE) throw gagal_('INPUT', 'Ukuran berkas harus 1 byte sampai 15 MB.');
+  const waktu = Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyyyMMdd-HHmmss');
+  const f = folderJob_(id).createFile(Utilities.newBlob(bytes, String(req.mime || 'application/octet-stream'), waktu + ' ' + nama));
+  return { ok: true, file: { id: f.getId(), nama: nama, mime: String(req.mime || ''), size: bytes.length } };
+}
+
+function unduh_(user, req) {
+  const id = idAman_(req.id);
+  if (!milik_(user, req.id) && !user.m) throw gagal_('IZIN', 'Bukan pekerjaan Anda.');
+  const f = DriveApp.getFileById(String(req.fileId || ''));
+  const root = folderRoot_().getId();
+  let sah = false;
+  const ps = f.getParents();
+  while (ps.hasNext()) {
+    const p = ps.next();
+    if (p.getName() !== id) continue;
+    const gs = p.getParents();
+    while (gs.hasNext()) if (gs.next().getId() === root) sah = true;
+  }
+  if (!sah) throw gagal_('IZIN', 'Berkas bukan milik pekerjaan ini.');
+  const b = f.getBlob();
+  return { ok: true, nama: f.getName(), mime: b.getContentType(), data: Utilities.base64Encode(b.getBytes()) };
 }
 
 /* ---------------- penyimpanan ---------------- */

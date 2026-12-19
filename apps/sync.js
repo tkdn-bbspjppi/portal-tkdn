@@ -152,6 +152,7 @@
     return list;
   };
   api.flush = flush;
+  api.call = call;
   api.logout = function () { try { sessionStorage.removeItem(TKEY); } catch (e) {} resetLocal(); location.reload(); };
   window.TKDNSYNC = api;
 })();

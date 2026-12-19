@@ -436,6 +436,7 @@ function jobPage(){
  ${can?`<div class="actions"><button class="btn">${i<j.stage?'Simpan perubahan':'Simpan dan lanjutkan'}</button></div>`:''}</fieldset></form>`}
  ${hasDoc?'<div class="actions"><button class="btn alt" data-act="doc">Pratinjau dokumen</button></div>':''}</div>
  ${MON[j.id]?.jedaAktif?'':pausePanel(j)}
+ ${filesPanel(j)}
  <div class="panel"><h2>Riwayat</h2>${j.log.length?`<table>${j.log.slice().reverse().map(l=>`<tr><td>${esc(l.at)}</td><td>${esc(l.by)}</td><td>${esc(l.what)}</td></tr>`).join('')}</table>`:'<p>Belum ada perubahan sejak data contoh dibuat.</p>'}</div>`;
 }
 const log=(j,what)=>j.log.push({at:new Date().toLocaleString('id-ID'),by:ui.role==='Manajer'?'Manajer':person(ui.me),what});
@@ -489,6 +490,7 @@ document.addEventListener('click',e=>{
  if(a==='finish')finish();
  if(a==='return'){const j=job(),n=$('#qcnote').value.trim();if(!n)return toast('Tulis catatan QC agar verifikator tahu yang harus diperbaiki.');if(lock(j))return toast(lock(j));advance(j,'Revisi LHV',{keterangan:n});j.qcNote=n;j.returned=n;j.stage=6;ui.sel=6;log(j,'LHV dikembalikan: '+n);save();render();toast('LHV dikembalikan ke verifikator.')}
  if(a==='logout')return TKDNSYNC.logout();
+ if(a==='dl')return unduh(+t.dataset.i);
  if(a==='addstaff'){db.staff.push({id:'s'+Date.now(),name:'Personel baru '+(db.staff.length+1),v:true,q:false});save();pushUsers();render()}
  if(a==='reset'&&confirm('Semua isian akan diganti data contoh. Lanjutkan?')){Object.keys(localStorage).filter(k=>k.includes('::')).forEach(k=>localStorage.removeItem(k));indexedDB.databases?.().then(l=>l.filter(x=>x.name.startsWith('lhv_generator_db__')).forEach(x=>indexedDB.deleteDatabase(x.name)));init(true);render();toast('Data contoh dipulihkan.')}
  if(a==='savenomor'){try{localStorage.setItem('tkdn_nomor_url',$('#nurl').value.trim());localStorage.setItem('tkdn_nomor_key',$('#nkey').value.trim())}catch(e){}return toast('Pengaturan penomoran BA disimpan.')}
@@ -504,6 +506,28 @@ document.addEventListener('submit',e=>{e.preventDefault();
   try{GAS.simpanProyekBaru({idProyek:id,jenisTkdn:JENIS[d.scheme],namaPerusahaan:d.company,produk:d.product,tipe:'',kbli:'',kodeHS:'',peraturan:REG,kelengkapanDokumen:[],tglMasuk:d.complete})}catch(x){return toast(x.message)}
   db.jobs.push({id,...d,stage:0,v:'',q:'',log:[],agenda:[],attend:[],out:{}});save();openJob(id);toast('Permohonan ditambahkan. Pilih verifikatornya.')}
 });
+const kb=n=>n>1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' KB';
+function filesPanel(j){
+ if(!ONLINE)return '';
+ const fl=j.files||[];
+ return `<div class="panel"><h2>Berkas pekerjaan</h2>${fl.length?`<div class="scroll"><table><tr><th>Berkas</th><th>Tahap</th><th>Diunggah</th><th></th></tr>${fl.map((f,i)=>`<tr><td>${esc(f.nama)}<br><small>${kb(f.size)}</small></td><td>${esc(f.tahap)}</td><td>${esc(f.at)}<br><small>${esc(f.oleh)}</small></td><td><button class="btn alt sm" data-act="dl" data-i="${i}">Unduh</button></td></tr>`).join('')}</table></div>`:'<p>Belum ada berkas. Unggah hasil BA, LHV, atau lembar QC (PDF, Word, Excel, gambar, maks. 15 MB) agar bisa dibuka pengguna lain yang berhak.</p>'}
+ ${canEdit(j)?`<div class="actions"><label class="btn alt sm" style="cursor:pointer">Unggah berkas<input id="upfile" type="file" hidden accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg"></label></div>`:''}</div>`}
+const b64=f=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]||'');r.onerror=()=>no(r.error);r.readAsDataURL(f)});
+async function unggah(file){
+ const j=job();if(!file||!j)return;
+ if(file.size>15*1048576)return toast('Berkas lebih dari 15 MB.');
+ toast('Mengunggah '+file.name+'...');
+ try{const r=await TKDNSYNC.call('upload',{id:j.id,nama:file.name,mime:file.type,data:await b64(file)});
+  (j.files=j.files||[]).push({...r.file,tahap:STAGES[j.stage]?STAGES[j.stage][0]:'Selesai',oleh:actor(),at:new Date().toLocaleString('id-ID')});
+  log(j,'Berkas diunggah: '+r.file.nama);save();render();toast('Berkas tersimpan di Google Drive.')}
+ catch(e){toast('Gagal mengunggah: '+e.message)}}
+async function unduh(i){
+ const j=job(),f=j&&(j.files||[])[i];if(!f)return;
+ try{const r=await TKDNSYNC.call('unduh',{id:j.id,fileId:f.id});
+  const u=URL.createObjectURL(new Blob([Uint8Array.from(atob(r.data),c=>c.charCodeAt(0))],{type:r.mime||'application/octet-stream'}));
+  const a=document.createElement('a');a.href=u;a.download=f.nama;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}
+ catch(e){toast('Gagal mengunduh: '+e.message)}}
+document.addEventListener('change',e=>{if(e.target.id==='upfile'){const f=e.target.files[0];e.target.value='';unggah(f)}});
 document.addEventListener('change',e=>{const s=e.target.dataset.staff;if(!s)return;const p=db.staff.find(x=>x.id===s),k=e.target.dataset.k;
  if(k==='name'){const n=e.target.value.trim(),old=p.name;
   if(!n||db.staff.some(x=>x!==p&&x.name===n)){e.target.value=old;return toast('Nama wajib diisi dan tidak boleh sama.')}

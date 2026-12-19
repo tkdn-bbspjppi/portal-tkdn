@@ -37,11 +37,17 @@ Commit dan push. Aktifkan GitHub Pages (Settings > Pages > branch `main`, folder
 2. Di **Tim dan data**, manajer menambah email verifikator dan QC, lalu mengatur peran.
 3. Pengguna lain masuk dengan email yang didaftarkan. Email yang belum terdaftar ditolak.
 
+## Berkas di Google Drive
+- Di halaman pekerjaan ada panel **Berkas pekerjaan**: verifikator, QC, dan manajer pekerjaan itu dapat mengunggah hasil BA, LHV, atau lembar QC (PDF, Word, Excel, gambar, maks. 15 MB) dan mengunduhnya.
+- Berkas disimpan di folder Drive **Portal TKDN BBSPJPPI/<ID proyek>** milik akun pemilik skrip. Berkas tidak dibagikan lewat tautan; unduhan hanya lewat portal setelah hak akses dicek.
+- Saat Backend.gs diperbarui, pilih **Deploy > Manage deployments > Edit > New version**. Google akan meminta izin Drive tambahan; setujui. Alamat `/exec` tidak berubah.
+- Opsional: properti skrip `DRIVE_FOLDER` berisi ID folder Drive yang ingin dipakai sebagai induk. Bila kosong, folder dibuat otomatis.
+
 ## Cara kerja dan batasan
 - Tiap tab di Sheet berisi kolom `rid, seq, hapus, isi (JSON)` lalu salinan nilai yang terbaca manusia. Jangan mengubah tab ini dengan tangan; ubah lewat portal.
 - Hak akses di server: verifikator dan QC hanya dapat mengubah pekerjaan mereka sendiri; penunjukan verifikator/QC, penghapusan, pengguna, dan data penawaran hanya manajer.
 - Perubahan orang lain muncul dalam sekitar 15 detik. Bila dua orang mengubah baris yang sama, perubahan yang terlambat ditolak dan data terbaru dimuat.
 - Perhitungan SLA masih berjalan di peramban (Code.gs). Server memeriksa hak akses, bukan hasil hitungan.
-- Isian BA, LHV, dan QC (draf dokumen) masih tersimpan di peramban pembuatnya; yang dibagikan adalah status dan ringkasannya. Penyimpanan berkas ke Google Drive adalah tahap berikutnya.
+- Isian BA, LHV, dan QC (draf dokumen) masih tersimpan di peramban pembuatnya; yang dibagikan adalah status dan ringkasannya. Agar dokumen dapat dibuka pengguna lain, unggah berkasnya di panel Berkas pekerjaan.
 - Token login Google berlaku sekitar 1 jam; setelah itu portal meminta masuk lagi.
 - Kuota Apps Script cukup untuk puluhan pengguna.
