@@ -471,7 +471,7 @@ function showDoc(){
  const title={3:'Jadwal Verifikasi Lapangan',4:'Daftar Hadir Verifikasi Lapangan'}[i];
  const body=i===3?tbl(AG,j.agenda):tbl(AT,j.attend,true);
  const signers=i===4?['Verifikator: '+person(j.v),'Wakil perusahaan']:['Verifikator: '+person(j.v)];
- $('#doc').innerHTML=`<div class="docbar"><button class="btn" data-act="print">Cetak atau simpan PDF</button><button class="btn alt" data-act="close">Tutup</button></div><div class="sheet"><div class="logos"><img src="apps/assets/logo-kemenperin.png" alt="Kementerian Perindustrian"><img src="apps/assets/logo-bbspjppi.png" alt="BBSPJPPI"></div><div class="stamp">Contoh dari prototipe, bukan dokumen resmi</div><h2>${title}</h2><p style="text-align:center">Sertifikasi Tingkat Komponen Dalam Negeri</p>${info}${body}<div class="sign">${signers.map(s=>`<div>${esc(s)}</div>`).join('')}</div></div>`;
+ $('#doc').innerHTML=`<div class="docbar"><button class="btn" data-act="print">Cetak atau simpan PDF</button><button class="btn alt" data-act="close">Tutup</button></div><div class="sheet"><div class="logos"><img src="apps/assets/logo-kemenperin.png" alt="Kementerian Perindustrian"><img src="apps/assets/logo-bbspjppi.png" alt="BBSPJPPI"></div>${ONLINE?'':'<div class="stamp">Contoh dari prototipe, bukan dokumen resmi</div>'}<h2>${title}</h2><p style="text-align:center">Sertifikasi Tingkat Komponen Dalam Negeri</p>${info}${body}<div class="sign">${signers.map(s=>`<div>${esc(s)}</div>`).join('')}</div></div>`;
  $('#doc').style.display='block';
 }
 
