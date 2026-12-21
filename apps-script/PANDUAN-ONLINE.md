@@ -54,3 +54,14 @@ Commit dan push. Aktifkan GitHub Pages (Settings > Pages > branch `main`, folder
 - Isian BA, LHV, dan QC (draf dokumen) masih tersimpan di peramban pembuatnya; yang dibagikan adalah status dan ringkasannya. Agar dokumen dapat dibuka pengguna lain, unggah berkasnya di panel Berkas pekerjaan.
 - Token login Google berlaku sekitar 1 jam; setelah itu portal meminta masuk lagi.
 - Kuota Apps Script cukup untuk puluhan pengguna.
+
+## Penomoran BA otomatis (mode online)
+Di mode online, nomor BA diambil oleh `Backend.gs` itu sendiri, lewat login Google. **Tidak ada kunci API dan tidak perlu skrip penomoran terpisah.**
+
+- Tombol "Ambil Nomor Otomatis" di tahap Berita acara memakai login portal. Hanya Manajer dan Verifikator yang dapat mengambil nomor.
+- Format `001/BBSPJPPI/BA-VL/TKDN/XII/2026`. Urutan kembali ke 001 setiap bulan.
+- Setiap nomor dicatat di tab `Log Nomor BA` beserta perusahaan, verifikator, dan akun pengambilnya. Tab dibuat otomatis saat nomor pertama diambil. Nomor yang diambil bersamaan dijaga dengan penguncian.
+- **Melanjutkan nomor dari sistem lama:** di Script properties isi `PERIODE_AWAL` dengan bulan berjalan (format `2026-12`, dua digit bulan) dan `URUT_AWAL` dengan nomor berikutnya (mis. `7` bila 006 sudah terpakai). Bulan sesudahnya otomatis mulai dari 001.
+- Setelah mengganti `Backend.gs`, lakukan Deploy > Manage deployments > Edit > New version > Deploy.
+- Panel pengisian alamat dan kunci di Tim dan data tidak muncul lagi di mode online. Skrip `PenomoranBA.gs` hanya dipakai bila BA dijalankan sendiri tanpa portal (mode lokal atau halaman BA mandiri).
+

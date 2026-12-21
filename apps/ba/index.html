@@ -560,8 +560,8 @@ const checkboxIds = ['tlLanjut','tlPerbaikan'];
 
 // --- KONFIGURASI API PENOMORAN ---
 // Ganti dengan URL /exec milik Anda yang disalin dari Google Apps Script
-const SCRIPT_URL = localStorage.getItem("tkdn_nomor_url") || ""; // isi lewat konsol: localStorage.setItem("tkdn_nomor_url","URL Apps Script") 
-const API_KEY = localStorage.getItem("tkdn_nomor_key") || ""; // isi lewat konsol: localStorage.setItem("tkdn_nomor_key","kunci baru")
+const SCRIPT_URL = localStorage.getItem("tkdn_nomor_url") || ""; // alamat web app penomoran (lihat README)
+const API_KEY = localStorage.getItem("tkdn_nomor_key") || ""; // kunci API, tidak ditulis di kode (lihat README)
 
 async function requestNomorBA() {
   // Mengambil data perusahaan dan verifikator dari input form yang ada
@@ -575,7 +575,10 @@ async function requestNomorBA() {
     if (!lanjut) return;
   }
 
-  if (!SCRIPT_URL || !API_KEY) { alert("Penomoran otomatis belum diatur. Manajer mengisinya di portal: menu Tim dan data, bagian Penomoran BA otomatis. Atau isi nomor secara manual."); return; }
+  // Di dalam portal mode online: pakai login Google portal (tanpa kunci API)
+  let viaPortal = null;
+  try { if (window.parent !== window && window.parent.TKDNSYNC && window.parent.TKDNSYNC.call) viaPortal = window.parent.TKDNSYNC; } catch (e) {}
+  if (!viaPortal && (!SCRIPT_URL || !API_KEY)) { alert("Penomoran otomatis belum diatur. Manajer mengisinya di portal: menu Tim dan data, bagian Penomoran BA otomatis. Atau isi nomor secara manual."); return; }
 
   // Ubah status tombol saat loading
   btn.disabled = true;
@@ -588,14 +591,19 @@ async function requestNomorBA() {
   };
 
   try {
-      const response = await fetch(SCRIPT_URL, {
-          method: "POST",
-          headers: { "Content-Type": "text/plain;charset=utf-8" },
-          body: JSON.stringify(payload),
-          redirect: "follow" //
-      });
-
-      const data = await response.json();
+      let data;
+      if (viaPortal) {
+          const j = await viaPortal.call('nomorBA', { perusahaan: payload.nama_perusahaan, verifikator: payload.nama_verifikator });
+          data = { status: 'success', no_ba: j.no_ba };
+      } else {
+          const response = await fetch(SCRIPT_URL, {
+              method: "POST",
+              headers: { "Content-Type": "text/plain;charset=utf-8" },
+              body: JSON.stringify(payload),
+              redirect: "follow" //
+          });
+          data = await response.json();
+      }
 
       if (data.status === 'success') {
           // 1. Masukkan nomor yang didapat ke dalam input
@@ -611,7 +619,7 @@ async function requestNomorBA() {
       }
   } catch (error) {
       console.error("Terjadi kesalahan:", error);
-      alert("Gagal terhubung ke server API. Periksa koneksi internet Anda.");
+      alert(viaPortal ? ("Gagal mengambil nomor: " + (error && error.message || error)) : "Gagal terhubung ke server API. Periksa koneksi internet Anda.");
   } finally {
       // Kembalikan tombol ke keadaan semula
       btn.disabled = false;

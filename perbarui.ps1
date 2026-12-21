@@ -14,7 +14,7 @@ New-Item -ItemType Directory -Path $tmp | Out-Null
 $daftar = @(
   @{ app = 'lhv'; nama = 'LHV'; repo = 'tkdn-bbspjppi/LHV'; dir = 'apps\lhv' },
   @{ app = 'qc';  nama = 'QC';  repo = 'tkdn-bbspjppi/qc';  dir = 'apps\qc' },
-  @{ app = 'ba';  nama = 'Berita Acara'; repo = 'tkdnbbspjppi/ba-verlap'; dir = 'apps\ba' }
+  @{ app = 'ba';  nama = 'Berita Acara'; repo = 'tkdn-bbspjppi/ba-verlap'; dir = 'apps\ba' }
 )
 if ($Hanya) { $daftar = $daftar | Where-Object { $Hanya -contains $_.app } }
 if (-not $daftar) { Write-Host 'Pilihan tidak dikenal. Gunakan: lhv, qc, atau ba.'; exit 1 }
