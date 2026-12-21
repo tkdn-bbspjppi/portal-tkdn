@@ -307,14 +307,14 @@
     return token;
   }
 
-  async function buildDynamicList(list, defaultWidthMm, shape, imageJobs, tick) {
+  async function buildDynamicList(list, defaultWidthMm, shape, imageJobs, tick, maxPx = 1200) {
     const result = [];
     for (const item of list || []) {
       // Ukuran khusus dari modal crop (cropRects[0].widthMm) menggantikan lebar bawaan layout
       const widthMm = (item.cropRects && item.cropRects[0] && item.cropRects[0].widthMm) || defaultWidthMm;
       const hasCustom = Array.isArray(item.customBlobs) && item.customBlobs.length > 0;
       if (!item.file && !hasCustom) continue;
-      const noKet = !!item.tanpaKeterangan && shape !== "formulir";
+      const noKet = !!item.tanpaKeterangan;
       const keterangan = noKet ? "" : shape === "formulir" ? item.judul || "" : item.keterangan || "";
 
       // Prioritas 1: Hasil crop manual dari modal pratinjau
@@ -322,7 +322,7 @@
         tick && tick(`Memuat potongan manual: ${item.file?.name || keterangan}...`);
         for (let idx = 0; idx < item.customBlobs.length; idx++) {
           let blob = item.customBlobs[idx];
-          if (shape === "std") blob = await normalizeImageProportional(blob, 1200);
+          if (shape === "std") blob = await normalizeImageProportional(blob, maxPx);
           const token = nextToken("dyn");
           imageJobs.set(token, { blob, widthMm });
           const caption = noKet
@@ -343,7 +343,7 @@
         const pages = await extractPdfPagesAsBlobs(item.file, shape === "formulir");
         for (let idx = 0; idx < pages.length; idx++) {
           let blob = pages[idx];
-          if (shape === "std") blob = await normalizeImageProportional(blob, 1200);
+          if (shape === "std") blob = await normalizeImageProportional(blob, maxPx);
           const token = nextToken("dyn");
           imageJobs.set(token, { blob, widthMm });
           const caption = noKet ? "" : keterangan ? `${keterangan} (Halaman ${idx + 1})` : `Halaman ${idx + 1}`;
@@ -352,14 +352,14 @@
       } else if (isExcelFile(item.file)) {
         tick && tick(`Menggambar tabel dari Excel: ${item.file.name}...`);
         let blob = await ExcelRender.renderExcelToImage(item.file);
-        if (shape === "std") blob = await normalizeImageProportional(blob, 1200);
+        if (shape === "std") blob = await normalizeImageProportional(blob, maxPx);
         const token = nextToken("dyn");
         imageJobs.set(token, { blob, widthMm });
         result.push({ judul: keterangan, keterangan: keterangan, gambar: token });
       } else {
         let blob = item.file;
         tick && tick(`Memproses berkas: ${item.file.name || keterangan}...`);
-        if (shape === "std") blob = await normalizeImageProportional(blob, 1200);
+        if (shape === "std") blob = await normalizeImageProportional(blob, maxPx);
         const token = nextToken("dyn");
         imageJobs.set(token, { blob, widthMm });
         result.push({ judul: keterangan, keterangan: keterangan, gambar: token });
@@ -397,9 +397,30 @@
   // =========================================================================
   // 3. KATEGORI DOKUMEN DINAMIS
   // =========================================================================
+  // Lebar gambar struktur organisasi di Word (mm). Halaman A4 dengan margin standar lebarnya ~160 mm.
+  const STRUKTUR_WIDTH_MM = 165; // = lebar area cetak halaman (6,5 inci)
+  // Lebar gambar bila blok dipilih 1 kolom (halaman A4 ±160 mm)
+  const KOLOM1_WIDTH_MM = 150;
+
+  // Angka desimal ditulis dengan koma (format Indonesia): 85.5 -> 85,5. Kosong -> "".
+  function fmtDesimal(v) {
+    if (v === null || v === undefined) return "";
+    return String(v).trim().replace(/%/g, "").trim().replace(".", ",");
+  }
+
+  // Lampiran R&D wajib bila memakai Permenperin 31/2022 atau 22/2020 DAN nilai brainware terisi
+  function rndWajib(permenperin, nilaiBrainware) {
+    const p = String(permenperin || "").replace(/\s+/g, " ");
+    const atur = /\b31\s*Tahun\s*2022\b/i.test(p) || /\b22\s*Tahun\s*2020\b/i.test(p);
+    const nilai = String(nilaiBrainware == null ? "" : nilaiBrainware).trim();
+    const terisi = nilai !== "" && Number(nilai.replace(",", ".")) !== 0;
+    return atur && terisi;
+  }
+
   const CATEGORY_CONFIG = [
     ["formulirVerifikasi", "list_formulir", 165, "formulir", false],
     ["fileBuktiPabrik", "list_bukti_pabrik", 70, "std", true],
+    ["fileFotoLingkungan", "list_foto_lingkungan", 70, "std", true],
     ["fileBom", "list_bom", 70, "std", true],
     ["fileSertifikatTkdn", "list_sertifikat_tkdn", 70, "std", true],
     ["fileBuktiBeli", "list_bukti_beli", 70, "std", true],
@@ -426,6 +447,7 @@
     ["fileSertifikatStandar", "list_sertifikat_standar", 70, "std", true],
     ["fileIzinUsaha", "list_izin_usaha", 70, "std", true],
     ["fileNpwpLampiran", "list_npwp_lampiran", 70, "std", true],
+    ["fileNibRbaIndustri", "list_nib_rba_industri", 70, "std", true],
     ["fileSertifikatMerek", "list_sert_merek", 70, "std", true],
     ["fileSertifikatProduk", "list_sert_produk", 70, "std", true],
     ["fileNie", "list_nie", 70, "std", true],
@@ -436,7 +458,7 @@
     ["fileAlurProsesLampiran", "list_alur_proses_lampiran", 70, "std", true],
     ["fileDaftarGaji", "list_daftar_gaji", 70, "std", true],
     ["fileSampelKtp", "list_sampel_ktp", 70, "std", true],
-    ["fileStrukturPabrik", "list_struktur_pabrik", 70, "std", true],
+    ["fileStrukturPabrik", "list_struktur_pabrik", STRUKTUR_WIDTH_MM, "std", true],
     ["fileFotoMesin", "list_foto_mesin", 70, "std", true],
     ["fileDaftarPenyusutan", "list_daftar_penyusutan", 70, "std", true],
     ["fileBuktiListrik", "list_bukti_listrik", 70, "std", true],
@@ -456,6 +478,25 @@
   // 4. GENERATOR UTAMA
   // =========================================================================
   async function generateAndDownload(state, onProgress) {
+    const { blob, filename } = await generateDocxFile(state, onProgress);
+    downloadBlob(blob, filename);
+    return filename;
+  }
+
+  function downloadBlob(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => {
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }, 1500);
+  }
+
+  async function generateDocxFile(state, onProgress) {
     tokenCounter = 0;
     const imageJobs = new Map();
 
@@ -489,15 +530,17 @@
     step(`Memuat template ${jenisLhv}...`);
 
     const logoToken = await processSingleImage(state.fileLogo, null, 20, imageJobs, "logo", tick);
-    const ttdToken = await processSingleImage(state.fileTtdVerifikator, null, 20, imageJobs, "ttd", tick);
+    const ttdToken = await processSingleImage(
+      state.fileTtdVerifikator, state.customBlobsTtd ? state.customBlobsTtd.slice(0, 1) : null, (state.widthOverrides && state.widthOverrides.ttd) || 20, imageJobs, "ttd", tick
+    );
     const strukturToken = await processSingleImage(
-      state.fileStruktur, state.customBlobsStruktur, (state.widthOverrides && state.widthOverrides.struktur) || 70, imageJobs, "struktur", tick
+      state.fileStruktur, state.customBlobsStruktur, (state.widthOverrides && state.widthOverrides.struktur) || STRUKTUR_WIDTH_MM, imageJobs, "struktur", tick
     );
     const alurToken = await processSingleImage(
       state.fileAlurProduksi, state.customBlobsAlurProduksi, (state.widthOverrides && state.widthOverrides.alurProduksi) || 70, imageJobs, "alur", tick
     );
     const strukturIndustriToken = await processSingleImage(
-      state.fileStrukturIndustri, state.customBlobsStrukturIndustri, (state.widthOverrides && state.widthOverrides.strukturIndustri) || 70, imageJobs, "struktur_ind", tick
+      state.fileStrukturIndustri, state.customBlobsStrukturIndustri, (state.widthOverrides && state.widthOverrides.strukturIndustri) || STRUKTUR_WIDTH_MM, imageJobs, "struktur_ind", tick
     );
     const coverToken = await processSingleImage(state.fileCover, null, 210, imageJobs, "cover", tick, 297);
     const fotoBarangToken = await processSingleImage(state.fileFotoBarang, null, 70, imageJobs, "foto_barang", tick);
@@ -506,13 +549,28 @@
 
     const dynamicContext = {};
     const flatContext = {}; // daftar datar {judul, keterangan, gambar} per kategori (untuk template yang mem-batch sendiri)
+    // Pilihan 1/2 kolom per blok (BoM & alur proses). Kosong = ikut pengaturan layout umum
+    // (alur proses bawaannya 1 kolom karena sebelumnya selalu berupa daftar satu kolom).
+    const BLOK_LAYOUT = { fileBom: ["bom", null], fileAlurProsesLampiran: ["alur", "1"], fileNpwpLampiran: ["npwp", null] };
+    const blokDuaKolom = {};
     for (const [stateKey, tplKey, widthMm, shape, groupTwo] of CATEGORY_CONFIG) {
       const list = state[stateKey] || [];
+      let pbBlok = perBaris;
+      let wBlok = stdWidthMm;
+      if (BLOK_LAYOUT[stateKey]) {
+        const [nama, bawaan] = BLOK_LAYOUT[stateKey];
+        const pilih = (state.layoutBlok || {})[nama];
+        const c = pilih === "1" || pilih === "2" ? pilih : bawaan;
+        if (c === "1") { pbBlok = 1; wBlok = KOLOM1_WIDTH_MM; }
+        else if (c === "2") { pbBlok = 2; wBlok = 70; }
+        blokDuaKolom[nama] = pbBlok === 2;
+      }
       const hasFile = list.some((it) => it && (it.file || (it.customBlobs && it.customBlobs.length > 0)));
-      const effectiveWidth = shape === "std" ? stdWidthMm : widthMm;
-      const built = await buildDynamicList(list, effectiveWidth, shape, imageJobs, tick);
+      const lebarKhusus = stateKey === "fileStrukturPabrik"; // bagan struktur: selebar halaman agar terbaca
+      const effectiveWidth = lebarKhusus ? widthMm : shape === "std" ? wBlok : widthMm;
+      const built = await buildDynamicList(list, effectiveWidth, shape, imageJobs, tick, lebarKhusus ? 2600 : 1200);
       flatContext[tplKey] = built;
-      dynamicContext[tplKey] = groupTwo ? groupIntoRows(built, perBaris) : built;
+      dynamicContext[tplKey] = groupTwo ? groupIntoRows(built, pbBlok) : built;
       if (hasFile) step(`Memproses ${tplKey}...`);
     }
 
@@ -559,10 +617,19 @@
       return out;
     };
     const BATCHED_ALIASES = {
-      akta_perusahaan: "list_akta_pendirian", akta_sewa: "list_akta_sewa", bpom: "list_bpom",
+      dokumen_pengembangan: "list_dokumen_pengembangan", dokumen_rnd: "list_dokumen_pengembangan",
+      foto_lingkungan: "list_foto_lingkungan",
+      // Nama variabel template BMP -> daftar yang diisi dari menu 3 (aspek BMP)
+      penyerapan_tenaga_kerja: "list_tenaga_kerja_bmp", investasi_baru: "list_investasi_bmp",
+      kemitraan_rantai: "list_kemitraan_bmp", pionir_substitusi: "list_substitusi_bmp",
+      mesin_peralatan: "list_mesin_dn_bmp", lokasi_produksi: "list_lokasi_bmp", industri_4: "list_i40_bmp",
+      pengembangan_SDM: "list_sdm_bmp", sertifikat_akreditasi: "list_sertifikat_bmp",
+      industri_hijau: "list_hijau_bmp", nilai_ekspor: "list_ekspor_bmp", produk_dalam_negeri: "list_merek_dn_bmp",
+      penerapan_esg: "list_esg_bmp", penghargaan_awards: "list_awards_bmp", pelaporan_siinas: "list_siinas_bmp",
+      akta_perusahaan: "list_akta_pendirian", nib_rba_industri: "list_nib_rba_industri", akta_sewa: "list_akta_sewa", bpom: "list_bpom",
       bukti_beli: "list_bukti_beli", bukti_listrik: "list_bukti_listrik", bukti_pabrik: "list_bukti_pabrik",
       daftar_gaji: "list_daftar_gaji", daftar_penyusutan: "list_daftar_penyusutan",
-      foto_bahan_baku: "list_foto_bahan_baku", foto_mesin: "list_foto_mesin", gambar_bom: "list_bom",
+      foto_bahan_baku: "list_foto_bahan_baku", foto_mesin: "list_foto_mesin",
       geotagging: "list_geotagging", invoice_bahan_baku: "list_invoice_bahan_baku",
       izin_usaha: "list_izin_usaha", ktp_karyawan: "list_ktp", nib_rba: "list_nib_rba", nie: "list_nie",
       sampel_ktp: "list_sampel_ktp", sert_merek: "list_sert_merek", sert_produk: "list_sert_produk",
@@ -570,7 +637,7 @@
     };
     const FLAT_ALIASES = {
       alur_proses_lampiran: "list_alur_proses_lampiran", npwp_lampiran: "list_npwp_lampiran",
-      struktur_pabrik: "list_struktur_pabrik", formulir_tkdn: "list_formulir",
+      struktur_pabrik: "list_struktur_pabrik", formulir_tkdn: "list_formulir", gambar_bom: "list_bom",
     };
     const aliasContext = {};
     for (const [alias, key] of Object.entries(BATCHED_ALIASES)) aliasContext[alias] = forBatch(flatContext[key] || []);
@@ -608,11 +675,22 @@
       kode_hs: state.kodeHs || "",
       merek_barang: state.merekBarang || "",
       kelompok_barang: state.kelompokBarang || "",
-      nilai_tkdn: state.nilaiTkdn || "",
+      nilai_tkdn: fmtDesimal(state.nilaiTkdn),
       terbilang_tkdn: state.terbilangTkdn || "",
-      nilai_brainware: state.nilaiBrainware || "",
-      terbilang_brainware: state.terbilangBrainware || "",
-      nilai_bmp: state.nilaiBmp || "",
+      nilai_brainware: fmtDesimal(state.nilaiBrainware) || "-",
+      // Brainware: bila tidak diisi cukup tulis "-" (tanpa "% ( ... )")
+      brainware_teks: fmtDesimal(state.nilaiBrainware)
+        ? fmtDesimal(state.nilaiBrainware) + " % ( " + (state.terbilangBrainware || "") + " )"
+        : "-",
+      bom_dua_kolom: blokDuaKolom.bom !== undefined ? blokDuaKolom.bom : perBaris === 2,
+      alur_dua_kolom: !!blokDuaKolom.alur,
+      npwp_dua_kolom: blokDuaKolom.npwp !== undefined ? blokDuaKolom.npwp : perBaris === 2,
+      // Cetak "Tidak ada ..." di LHV bila suatu dokumen tidak diunggah (bawaan aktif)
+      ket_tidak_ada: state.ketTidakAda !== false,
+      // Lampiran R&D hanya dicetak bila ada dokumen yang diunggah (tergantung klaim pengembangan dari perusahaan)
+      tampilkan_rnd: (flatContext.list_dokumen_pengembangan || []).length > 0,
+      terbilang_brainware: state.terbilangBrainware || (fmtDesimal(state.nilaiBrainware) ? "" : "-"),
+      nilai_bmp: fmtDesimal(state.nilaiBmp),
       terbilang_bmp: state.terbilangBmp || "",
       skala_perusahaan: state.skalaPerusahaan || "",
       no_izin: state.noIzin || "",
@@ -670,30 +748,49 @@
     step("Menyusun dokumen Word (.docx)...");
     const docxBlob = await DocxEngine.generateDocx(templateBuffer, context, imageJobs);
 
-    step("Menyiapkan unduhan...");
+    step("Menyiapkan berkas...");
     const filename = buildFileName(state);
-
-    const url = URL.createObjectURL(docxBlob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    setTimeout(() => {
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-    }, 1500);
-
-    return filename;
+    return { blob: docxBlob, filename };
   }
 
   // =========================================================================
   // 5. PENYIMPANAN PROYEK LOKAL (INDEXEDDB)
   // =========================================================================
   const DB_NAME = "lhv_generator_db";
-  const DB_VERSION = 5;
+  const DB_VERSION = 6;
   const STORE_PROJECTS = "projects";
   const STORE_DRAFT = "draft";
+
+  // Skema yang diharapkan kode ini. Database lama di browser (dibuat versi aplikasi sebelumnya)
+  // bisa memakai kunci berbeda sehingga SETIAP penyimpanan ditolak ("key path did not yield a value").
+  const SCHEMA = {
+    [STORE_PROJECTS]: { keyPath: "id", autoIncrement: true },
+    [STORE_DRAFT]: { keyPath: "key", autoIncrement: false },
+  };
+
+  function schemaOk(store, spec) {
+    return store.keyPath === spec.keyPath;
+  }
+
+  // Dipanggil di dalam onupgradeneeded: buat store yang belum ada & buat ulang yang skemanya salah
+  function ensureSchema(db, tx) {
+    for (const [name, spec] of Object.entries(SCHEMA)) {
+      if (db.objectStoreNames.contains(name)) {
+        if (schemaOk(tx.objectStore(name), spec)) continue;
+        db.deleteObjectStore(name);
+      }
+      db.createObjectStore(name, { keyPath: spec.keyPath, autoIncrement: spec.autoIncrement });
+    }
+  }
+
+  function dbBermasalah(db) {
+    for (const [name, spec] of Object.entries(SCHEMA)) {
+      if (!db.objectStoreNames.contains(name)) return true;
+      const st = db.transaction(name, "readonly").objectStore(name);
+      if (!schemaOk(st, spec)) return true;
+    }
+    return false;
+  }
 
   let dbPromise = null;
   function openDb() {
@@ -703,46 +800,48 @@
     return dbPromise;
   }
 
-  function openDbRaw() {
+  function openAt(version) {
     return new Promise((resolve, reject) => {
       if (!global.indexedDB) {
         reject(new Error("IndexedDB tidak didukung oleh browser ini."));
         return;
       }
-      const req = indexedDB.open(DB_NAME, DB_VERSION);
+      const req = version ? indexedDB.open(DB_NAME, version) : indexedDB.open(DB_NAME);
       const timer = setTimeout(
         () => reject(new Error("Penyimpanan browser tidak merespons (mungkin ada tab lain yang masih membuka versi lama aplikasi).")),
         8000
       );
       req.onblocked = () => console.warn("IndexedDB terblokir oleh tab lain yang masih terbuka.");
-      req.onupgradeneeded = (e) => {
-        const db = e.target.result;
-        if (!db.objectStoreNames.contains(STORE_PROJECTS)) {
-          db.createObjectStore(STORE_PROJECTS, { keyPath: "id", autoIncrement: true });
-        }
-        if (!db.objectStoreNames.contains(STORE_DRAFT)) {
-          db.createObjectStore(STORE_DRAFT, { keyPath: "key" });
-        }
-      };
+      req.onupgradeneeded = (e) => ensureSchema(e.target.result, e.target.transaction);
       req.onsuccess = () => {
         clearTimeout(timer);
         const db = req.result;
         db.onversionchange = () => { db.close(); dbPromise = null; };
         resolve(db);
       };
-      req.onerror = () => {
-        clearTimeout(timer);
-        // Jika versi di browser masih lebih tinggi, buka tanpa parameter versi
-        if (req.error && req.error.name === "VersionError") {
-          const fallbackReq = indexedDB.open(DB_NAME);
-          fallbackReq.onsuccess = () => resolve(fallbackReq.result);
-          fallbackReq.onerror = () => reject(fallbackReq.error);
-        } else {
-          reject(req.error);
-        }
-      };
+      req.onerror = () => { clearTimeout(timer); reject(req.error); };
     });
   }
+
+  async function openDbRaw() {
+    let db;
+    try {
+      db = await openAt(DB_VERSION);
+    } catch (e) {
+      // Versi di browser lebih tinggi dari DB_VERSION: buka apa adanya, lalu perbaiki bila perlu
+      if (e && e.name === "VersionError") db = await openAt(0);
+      else throw e;
+    }
+    if (dbBermasalah(db)) {
+      // Skema tidak cocok (database lama): naikkan versi agar store yang salah dibuat ulang
+      const next = db.version + 1;
+      db.close();
+      db = await openAt(next);
+      if (dbBermasalah(db)) throw new Error("Skema penyimpanan browser tidak bisa diperbaiki otomatis.");
+    }
+    return db;
+  }
+
   const MAX_PROJECTS = 10;
 
   async function dbSaveProject(project) {
@@ -1022,6 +1121,9 @@
 
   global.LHVLogic = {
     generateAndDownload,
+    generateDocxFile,
+    downloadBlob,
+    rndWajib,
     buildNoLhv,
     buildFileName,
     formatTanggalIndo,

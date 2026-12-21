@@ -201,30 +201,49 @@
         continue;
       }
 
-      let normalized = fullText.replace(/(\{\{[\s\S]*?\}\}|\{%[\s\S]*?%\})/g, (tag) =>
-        normalizeJinjaExpression(tag)
-      );
+      // Kelompokkan <w:t> menjadi bagian-bagian yang dipisahkan <w:tab/> atau <w:br/> di dalam run,
+      // supaya posisi tab (titik dua sejajar) dan baris baru tidak bergeser saat run digabung.
+      const groups = [];
+      let cur = [];
+      const walk = (node) => {
+        for (let ch = node.firstChild; ch; ch = ch.nextSibling) {
+          if (ch.nodeType !== 1) continue;
+          if (ch.namespaceURI === W_NS && ch.localName === "pPr") continue;
+          if (ch.namespaceURI === W_NS && ch.localName === "t") { cur.push(ch); continue; }
+          if (
+            ch.namespaceURI === W_NS && (ch.localName === "tab" || ch.localName === "br" || ch.localName === "cr") &&
+            ch.parentNode && ch.parentNode.localName === "r"
+          ) { groups.push(cur); cur = []; continue; }
+          walk(ch);
+        }
+      };
+      walk(p);
+      groups.push(cur);
 
-      // Label "Keterangan:" di depan tag keterangan dibuang: yang tercetak langsung isinya
-      // (mis. "IMB dan Sertifikat", bukan "Keterangan: IMB dan Sertifikat").
-      normalized = normalized.replace(
-        /Keterangan\s*:\s*(\{\{\s*[\w\[\]\.]*keterangan[\w\[\]\.]*\s*\}\})/gi,
-        "$1"
-      );
+      const normalizedGroups = groups.map((g) => {
+        if (g.length === 0) return "";
+        let text = cleanText(g.map((t) => t.textContent || "").join(""));
+        text = text.replace(/(\{\{[\s\S]*?\}\}|\{%[\s\S]*?%\})/g, (tag) => normalizeJinjaExpression(tag));
+        // Label "Keterangan:" di depan tag keterangan dibuang: yang tercetak langsung isinya
+        // (mis. "IMB dan Sertifikat", bukan "Keterangan: IMB dan Sertifikat").
+        return text.replace(/Keterangan\s*:\s*(\{\{\s*[\w\[\]\.]*keterangan[\w\[\]\.]*\s*\}\})/gi, "$1");
+      });
+      const normalized = normalizedGroups.join("");
 
       // Paragraf yang isinya HANYA tag keterangan: tampilkan hanya jika keterangannya terisi,
       // supaya tidak tersisa baris kosong ketika pengguna memilih tanpa keterangan.
-      const capOnly = normalized.trim().match(/^\{\{\s*([\w\[\]\.]*keterangan[\w\[\]\.]*)\s*\}\}$/i);
+      const capOnly = normalized.trim().match(/^\{\{\s*([\w\[\]\.]*(?:keterangan|judul)[\w\[\]\.]*)\s*\}\}$/i);
       if (capOnly) {
         p.parentNode.insertBefore(doc.createTextNode(`{% if ${capOnly[1]} %}`), p);
         p.parentNode.insertBefore(doc.createTextNode(`{% endif %}`), p.nextSibling);
       }
 
-      tNodes[0].textContent = normalized;
-      tNodes[0].setAttribute("xml:space", "preserve");
-      for (let i = 1; i < tNodes.length; i++) {
-        tNodes[i].textContent = "";
-      }
+      groups.forEach((g, gi) => {
+        if (g.length === 0) return;
+        g[0].textContent = normalizedGroups[gi];
+        g[0].setAttribute("xml:space", "preserve");
+        for (let i = 1; i < g.length; i++) g[i].textContent = "";
+      });
     }
 
     // Tahap 1a: kolom "No" kosong pada baris perulangan (sel pertama hanya berisi tag for/if,
@@ -792,6 +811,24 @@
     }
 
     zip.file("[Content_Types].xml", contentTypesXml, { createFolders: false });
+
+    // Daftar isi (field TOC): TIDAK diperbarui otomatis saat dibuka. Pembaruan saat dibuka membuat
+    // Word menghitung nomor halaman sebelum selesai menata halaman (semua jadi "1"). Pengguna cukup
+    // klik daftar isi lalu F9 > "Perbarui seluruh tabel" setelah dokumen terbuka.
+    {
+      const docFile = zip.file("word/document.xml");
+      if (docFile) {
+        let docXml = await docFile.async("string");
+        docXml = docXml.replace(/ w:dirty="(?:true|1)"/g, "");
+        zip.file("word/document.xml", docXml, { createFolders: false });
+      }
+      const setFile = zip.file("word/settings.xml");
+      if (setFile) {
+        let st = await setFile.async("string");
+        st = st.replace(/<w:updateFields\b[^>]*\/>/g, "");
+        zip.file("word/settings.xml", st, { createFolders: false });
+      }
+    }
 
     // Bangun ulang ZIP TANPA entri folder (word/, word/media/, ...). Word menolak membuka .docx
     // yang berisi entri folder ("Word experienced an error trying to open the file").
