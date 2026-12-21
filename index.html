@@ -425,7 +425,7 @@ function jobPage(){
  let why=held;
  if(!why&&!can){if(j.stage>=DONE)why='Tahapan portal sudah selesai. Kirim P4DN dan sertifikat dicatat di Monitoring.';else if(i>j.stage)why=`Tahap ini terbuka setelah "${STAGES[j.stage][0]}" selesai.`;else why=`Diisi oleh ${role}${role==='Verifikator'?' ('+esc(person(j.v))+')':role==='QC'?' ('+esc(person(j.q))+')':''}. Ganti pilihan "Masuk sebagai" untuk mencoba.`}
  const hasDoc=[3,4].includes(i)&&j.stage>i;
- const detail=!j.address&&ui.role==='Manajer'?`<div class="panel"><h2>Lengkapi data pekerjaan</h2><form id="detail" class="form">${inp('Alamat pabrik','address','','text','required')}${inp('ID berkas','idBerkas',j.idBerkas,'text','required')}<label>Jenis evaluasi<select name="scheme">${Object.entries(SCHEMES).map(([k,v])=>opt(k,v[0],j.scheme)).join('')}</select></label><div class="wide"><button class="btn">Simpan data</button></div></form></div>`:'';
+ const detail=!j.address&&(ui.role==='Manajer'||j.v===ui.me)?`<div class="panel"><h2>Lengkapi alamat pabrik</h2><p>Data perusahaan, produk, dan jenis evaluasi sudah diambil dari Monitoring (Input proyek). Alamat pabrik dibutuhkan untuk agenda, BA, dan LHV.</p><form id="detail" class="form">${inp('Alamat pabrik','address','','text','required')}${inp('ID berkas (kosongkan jika sama dengan ID proyek)','idBerkas',j.idBerkas&&j.idBerkas!==j.id?j.idBerkas:'')}<div class="wide"><button class="btn">Simpan alamat</button></div></form></div>`:'';
  return head(esc(j.company),`${esc(j.id)}, ID berkas ${esc(j.idBerkas)}, ${SCHEMES[j.scheme][0]}, ${esc(j.product)}. Status monitoring: ${esc(MON[j.id]?.tahapan||'-')}`,`<div>${slaTag(j)}</div>`)+
  `<nav class="rail" aria-label="Tahapan">${STAGES.map((s,n)=>`<button data-stage="${n}" class="${n<j.stage?'done':n===j.stage?'now':''} ${n===i?'sel':''}"><b>${n<j.stage?'✓':n+1}</b>${s[0]}</button>`).join('')}</nav>
  ${j.returned?`<div class="note bad">Dikembalikan QC: ${esc(j.returned)}</div>`:''}${detail}
@@ -500,7 +500,7 @@ document.addEventListener('submit',e=>{e.preventDefault();
  if(e.target.getAttribute('id')==='stage')submitStage(e.target);
  if(e.target.id==='pause')submitPause(e.target,true);
  if(e.target.id==='resume')submitPause(e.target,false);
- if(e.target.getAttribute('id')==='detail'){Object.assign(job(),Object.fromEntries(new FormData(e.target)));save();render()}
+ if(e.target.getAttribute('id')==='detail'){const d=Object.fromEntries(new FormData(e.target)),j=job();j.address=d.address.trim();j.idBerkas=d.idBerkas.trim()||j.id;log(j,'Alamat pabrik dilengkapi');save();render();toast('Alamat disimpan.')}
 });
 const kb=n=>n>1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' KB';
 function filesPanel(j){
