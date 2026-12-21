@@ -337,6 +337,28 @@ async function loadMohon(){
  try{const r=await TKDNSYNC.call('permohonan',{}),b=$('#mohon');if(!b)return;
   b.innerHTML='<h2>Permohonan akses</h2>'+(r.daftar.length?`<p>Akun berikut meminta akses. Periksa identitasnya sebelum menyetujui.</p><div class="scroll"><table><tr><th>Email</th><th>Nama</th><th>No. HP</th><th>Peran diminta</th><th>Waktu</th><th></th></tr>${r.daftar.map(m=>`<tr><td>${esc(m.email)}</td><td>${esc(m.nama)}</td><td>${esc(m.hp)}</td><td>${esc(m.peran)}</td><td>${esc(m.waktu)}</td><td><button class="btn sm" data-act="mohon-ya" data-email="${esc(m.email)}">Setujui</button> <button class="btn alt sm danger" data-act="mohon-no" data-email="${esc(m.email)}">Tolak</button></td></tr>`).join('')}</table></div>`:'<p>Tidak ada permohonan yang menunggu.</p>')}
  catch(e){const b=$('#mohon');if(b)b.innerHTML='<h2>Permohonan akses</h2><p>Gagal memuat: '+esc(e.message)+'</p>'}}
+const NBA={t:0,b:0};
+const BULAN=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+async function loadNBA(t,b){
+ const box=$('#nba');if(!box)return;
+ try{const r=await TKDNSYNC.call('riwayatBA',t?{tahun:t,bulan:b}:{});NBA.t=r.tahun;NBA.b=r.bulan;const bx=$('#nba');if(!bx)return;
+  const ym=r.tahun+'-'+String(r.bulan).padStart(2,'0'),n3=u=>String(u).padStart(3,'0');
+  const rows=r.daftar.map(x=>`<tr><td${x.status==='Batal'?' style="opacity:.55;text-decoration:line-through"':''}><b>${esc(x.no)}</b></td><td><input aria-label="Perusahaan" data-nbr="${x.row}" data-nbn="${esc(x.no)}" data-k="p" value="${esc(x.perusahaan)}"></td><td><input aria-label="Verifikator" data-nbr="${x.row}" data-k="v" value="${esc(x.verifikator)}"></td><td${x.status==='Batal'?' style="opacity:.55"':''}>${esc(x.oleh)}</td><td${x.status==='Batal'?' style="color:var(--brick);font-weight:600"':''}>${esc(x.status)}</td><td style="white-space:nowrap"><button class="btn" data-act="nba-simpan" data-row="${x.row}" data-no="${esc(x.no)}">Simpan</button> <button class="btn" data-act="nba-status" data-row="${x.row}" data-no="${esc(x.no)}" data-st="${x.status==='Batal'?'Aktif':'Batal'}">${x.status==='Batal'?'Aktifkan':'Batalkan'}</button></td></tr>`).join('');
+  bx.innerHTML=`<h2>Penomoran BA otomatis</h2><p>Aktif otomatis lewat login Google, tanpa kunci API. Urutan kembali ke 001 setiap bulan. Hanya Manajer dan Verifikator yang dapat mengambil nomor. Nomor yang dibatalkan tidak dipakai ulang. Catatan lengkap ada di tab "Log Nomor BA" pada Google Sheet.</p>
+  <div class="actions"><label>Bulan <input type="month" id="nbm" value="${ym}"></label><button class="btn" data-act="nba-load">Tampilkan</button></div>
+  ${r.kosong.length?`<p><b>Nomor kosong bulan ini:</b> ${r.kosong.map(n3).join(', ')}. Dapat diisi lewat Pesan nomor di bawah.</p>`:''}
+  ${rows?`<div class="scroll"><table><tr><th>Nomor BA</th><th>Perusahaan</th><th>Verifikator</th><th>Diambil oleh</th><th>Status</th><th></th></tr>${rows}</table></div><p>Mengubah perusahaan atau verifikator tidak mengubah nomor. Dokumen BA yang sudah dibuat perlu diperbaiki sendiri nomornya.</p>`:`<p>Belum ada nomor untuk ${BULAN[r.bulan-1]} ${r.tahun}.</p>`}
+  <h3>Pesan nomor</h3><p>Mengambil nomor atas nama orang lain, misalnya untuk menggantikan yang terlambat. Kosongkan Nomor untuk memakai nomor berikutnya, atau isi salah satu nomor kosong di bulan terpilih.</p>
+  <div class="grid"><label>Perusahaan<input id="nbp"></label><label>Verifikator<input id="nbv"></label><label>Nomor urut (opsional)<input id="nbu" type="number" min="1" placeholder="otomatis"></label></div><div class="actions"><button class="btn" data-act="nba-pesan">Pesan nomor untuk ${BULAN[r.bulan-1]} ${r.tahun}</button></div>`}
+ catch(e){const bx=$('#nba');if(bx)bx.innerHTML='<h2>Penomoran BA otomatis</h2><p>Gagal memuat: '+esc(e.message)+'</p>'}}
+async function nbaAksi(a,t){
+ try{
+  if(a==='nba-load'){const v=($('#nbm').value||'').split('-');return loadNBA(+v[0],+v[1])}
+  if(a==='nba-simpan'){const row=t.dataset.row,p=document.querySelector(`[data-nbr="${row}"][data-k=p]`).value,v=document.querySelector(`[data-nbr="${row}"][data-k=v]`).value;await TKDNSYNC.call('ubahBA',{row:+row,no:t.dataset.no,perusahaan:p,verifikator:v});toast('Tersimpan.')}
+  if(a==='nba-status'){const ok=t.dataset.st==='Batal'?confirm('Batalkan nomor '+t.dataset.no+'? Nomor ini tidak akan dipakai lagi.'):true;if(!ok)return;await TKDNSYNC.call('ubahBA',{row:+t.dataset.row,no:t.dataset.no,status:t.dataset.st});toast(t.dataset.st==='Batal'?'Nomor dibatalkan.':'Nomor diaktifkan.')}
+  if(a==='nba-pesan'){const u=$('#nbu').value.trim(),req={perusahaan:$('#nbp').value.trim(),verifikator:$('#nbv').value.trim(),tahun:NBA.t,bulan:NBA.b};if(!req.perusahaan||!req.verifikator)return toast('Isi perusahaan dan verifikator.');if(u)req.urut=+u;const j=await TKDNSYNC.call('pesanBA',req);toast('Nomor dipesan: '+j.no_ba)}
+  await loadNBA(NBA.t,NBA.b)}
+ catch(e){toast(e.message)}}
 async function putuskan(email,setuju){
  try{await TKDNSYNC.call('putuskan',{email,setuju});toast(setuju?'Akses disetujui. Pengguna dapat masuk.':'Permohonan ditolak.');await TKDNSYNC.refresh();render()}
  catch(e){toast(e.message)}}
@@ -344,7 +366,7 @@ function teamOnline(man){
  return head('Tim dan data','Pengguna harus didaftarkan dengan email Google. Hanya manajer yang dapat mengubah daftar ini.')+
  `<div class="panel"><div class="scroll"><table><tr><th>Email</th><th>Nama</th><th>Manajer</th><th>Verifikator</th><th>QC</th></tr>${db.staff.map(s=>`<tr><td>${esc(s.id)}</td><td><input aria-label="Nama" data-staff="${esc(s.id)}" data-k="name" value="${esc(s.name)}" ${man?'':'disabled'}></td>${['m','v','q'].map(k=>`<td><input type="checkbox" aria-label="${k}" data-staff="${esc(s.id)}" data-k="${k}" ${s[k]?'checked':''} ${man?'':'disabled'}></td>`).join('')}</tr>`).join('')}</table></div></div>
  ${man?`<div class="panel" id="mohon"><h2>Permohonan akses</h2><p>Memuat...</p></div><form class="panel" id="newstaff"><h2>Tambah pengguna</h2><div class="grid"><label>Email Google<input name="email" type="email" required></label><label>Nama lengkap<input name="name" required></label></div><div class="actions"><button class="btn">Tambah sebagai verifikator</button></div><p>Peran dapat diubah di tabel setelah ditambahkan.</p></form>
- <div class="panel"><h2>Penomoran BA otomatis</h2><p>Aktif otomatis. Nomor diambil lewat login Google Anda, tanpa kunci API, dan dicatat di tab "Log Nomor BA" pada Google Sheet beserta pengambilnya. Hanya Manajer dan Verifikator yang dapat mengambil nomor. Urutan kembali ke 001 setiap bulan.</p></div>`:''}
+ <div class="panel" id="nba"><h2>Penomoran BA otomatis</h2><p>Memuat...</p></div>`:''}
  <div class="panel"><h2>Data bersama</h2><p>Data pekerjaan dan monitoring tersimpan di Google Sheet dan terlihat oleh semua pengguna. Isian BA, LHV, dan QC di layar pembuatnya masih tersimpan di peramban masing-masing.</p></div>`}
 
 /* ---------- tahapan pekerjaan ---------- */
@@ -489,7 +511,7 @@ function showDoc(){
 
 /* ---------- render dan peristiwa ---------- */
 const fileWarning=location.protocol==='file:'?'<div class="note bad"><b>Portal dibuka sebagai file, sehingga LHV tidak bisa dimuat.</b> Tutup tab ini, lalu klik dua kali Jalankan-Portal.bat di folder portal.</div>':'';
-function render(){if(ONLINE&&!rowsOf('DataProyek').length){nav();$('#main').innerHTML=head('Belum ada data','Data belum disiapkan.')+'<div class="note">Manajer perlu masuk lebih dulu untuk menyiapkan data. Halaman ini akan terisi sendiri.</div>';return}tertunda=false;sync();if(ui.page==='job'&&!job())ui.page='jobs';nav();$('#main').className=ui.page==='dash'?'wide':'';if(ONLINE&&ui.page==='team')setTimeout(loadMohon,0);$('#main').innerHTML=!hasMon?(fileWarning||'<div class="note bad">apps/monitoring/Code.gs tidak bisa dimuat. Pastikan seluruh folder diekstrak dan dijalankan lewat Jalankan-Portal.bat.</div>'):{dash,jobs:jobsPage,load:loadPage,team:teamPage,job:jobPage}[ui.page]()}
+function render(){if(ONLINE&&!rowsOf('DataProyek').length){nav();$('#main').innerHTML=head('Belum ada data','Data belum disiapkan.')+'<div class="note">Manajer perlu masuk lebih dulu untuk menyiapkan data. Halaman ini akan terisi sendiri.</div>';return}tertunda=false;sync();if(ui.page==='job'&&!job())ui.page='jobs';nav();$('#main').className=ui.page==='dash'?'wide':'';if(ONLINE&&ui.page==='team'){setTimeout(loadMohon,0);setTimeout(()=>loadNBA(NBA.t,NBA.b),0)}$('#main').innerHTML=!hasMon?(fileWarning||'<div class="note bad">apps/monitoring/Code.gs tidak bisa dimuat. Pastikan seluruh folder diekstrak dan dijalankan lewat Jalankan-Portal.bat.</div>'):{dash,jobs:jobsPage,load:loadPage,team:teamPage,job:jobPage}[ui.page]()}
 function openJob(id){ui.page='job';ui.job=id;ui.sel=Math.min(job().stage,DONE-1);render();scrollTo(0,0)}
 document.addEventListener('click',e=>{
  const t=e.target.closest('[data-go],[data-job],[data-stage],[data-act],[data-tab]');if(!t)return;
@@ -508,6 +530,7 @@ document.addEventListener('click',e=>{
  if(a==='logout')return TKDNSYNC.logout();
  if(a==='dl')return unduh(+t.dataset.i);
  if(a==='mohon-ya'||a==='mohon-no')return putuskan(t.dataset.email,a==='mohon-ya');
+ if(a&&a.startsWith('nba-'))return nbaAksi(a,t);
  if(a==='addstaff'){db.staff.push({id:'s'+Date.now(),name:'Personel baru '+(db.staff.length+1),v:true,q:false});save();pushUsers();render()}
  if(a==='reset'&&confirm('Semua isian akan diganti data contoh. Lanjutkan?')){Object.keys(localStorage).filter(k=>k.includes('::')).forEach(k=>localStorage.removeItem(k));indexedDB.databases?.().then(l=>l.filter(x=>x.name.startsWith('lhv_generator_db__')).forEach(x=>indexedDB.deleteDatabase(x.name)));init(true);render();toast('Data contoh dipulihkan.')}
  if(a==='savenomor'){try{localStorage.setItem('tkdn_nomor_url',$('#nurl').value.trim());localStorage.setItem('tkdn_nomor_key',$('#nkey').value.trim())}catch(e){}return toast('Pengaturan penomoran BA disimpan.')}

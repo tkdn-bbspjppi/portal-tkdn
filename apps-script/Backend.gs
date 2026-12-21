@@ -40,6 +40,9 @@ function doPost(e) {
     if (req.action === 'upload') return out_(upload_(user, req));
     if (req.action === 'unduh') return out_(unduh_(user, req));
     if (req.action === 'nomorBA') return out_(nomorBA_(user, req));
+    if (req.action === 'riwayatBA') return out_(riwayatBA_(user, req));
+    if (req.action === 'pesanBA') return out_(pesanBA_(user, req));
+    if (req.action === 'ubahBA') return out_(ubahBA_(user, req));
     throw gagal_('AKSI', 'Aksi tidak dikenal.');
   } catch (err) {
     return out_({ ok: false, kode: err.kode || 'ERR', error: err.kode ? err.message : 'Kesalahan server: ' + err });
@@ -388,38 +391,121 @@ function out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).set
 
 /* ---------------- penomoran BA otomatis ---------------- */
 // Format: 001/BBSPJPPI/BA-VL/TKDN/XII/2026. Urutan kembali ke 001 setiap bulan.
-// Hanya Manajer dan Verifikator yang sudah login. Tanpa kunci API.
+// Mengambil nomor: Manajer dan Verifikator yang sudah login. Tanpa kunci API.
+// Riwayat, pesan nomor, ubah, dan batalkan: hanya Manajer.
+// Nomor berikutnya = Urut terbesar di bulan itu + 1 (nomor Batal tetap dihitung, tidak dipakai ulang).
 // Melanjutkan nomor lama: isi Script properties PERIODE_AWAL (mis. 2026-12) dan URUT_AWAL (nomor berikutnya).
 const BA_KODE = 'BBSPJPPI/BA-VL/TKDN';
 const BA_ROMAWI = ['I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII'];
-function nomorBA_(user, req) {
-  if (!user.m && !user.v) throw gagal_('IZIN', 'Hanya Manajer atau Verifikator yang dapat mengambil nomor BA.');
+const BA_HEAD = ['Waktu', 'Tahun', 'Bulan', 'Urut', 'Nomor BA', 'Perusahaan', 'Verifikator', 'Diambil oleh', 'Status', 'Diubah'];
+
+function logBA_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sh = ss.getSheetByName('Log Nomor BA');
+  if (!sh) {
+    sh = ss.insertSheet('Log Nomor BA');
+    sh.appendRow(BA_HEAD);
+    sh.setFrozenRows(1);
+  } else if (String(sh.getRange(1, 9).getValue()) !== 'Status') {
+    sh.getRange(1, 9, 1, 2).setValues([['Status', 'Diubah']]);   // sheet dari versi sebelumnya
+  }
+  return sh;
+}
+function bersihBA_(x) { x = String(x || '').replace(/[\r\n]+/g, ' ').trim().slice(0, 200); return /^[=+\-@]/.test(x) ? "'" + x : x; }
+function periodeBA_() {
+  const now = new Date();
+  return { now: now, tahun: Number(Utilities.formatDate(now, 'Asia/Jakarta', 'yyyy')), bulan: Number(Utilities.formatDate(now, 'Asia/Jakarta', 'M')) };
+}
+function barisBA_(sh, tahun, bulan) {
+  const out = [];
+  sh.getDataRange().getValues().forEach(function (r, i) {
+    if (i === 0) return;
+    if (Number(r[1]) === tahun && Number(r[2]) === bulan && Number(r[3]) > 0) out.push({ row: i + 1, v: r });
+  });
+  return out;
+}
+function awalBA_(tahun, bulan) {
+  const props = PropertiesService.getScriptProperties();
+  const periode = tahun + '-' + String(bulan).padStart(2, '0');
+  return props.getProperty('PERIODE_AWAL') === periode ? Number(props.getProperty('URUT_AWAL') || 1) : 1;
+}
+function tulisNomorBA_(sh, user, tahun, bulan, urut, req, now) {
+  const no = String(urut).padStart(3, '0') + '/' + BA_KODE + '/' + BA_ROMAWI[bulan - 1] + '/' + tahun;
+  sh.appendRow([now, tahun, bulan, urut, no, bersihBA_(req.perusahaan), bersihBA_(req.verifikator), user.email + ' (' + user.nama + ')', 'Aktif', '']);
+  return no;
+}
+function dalamKunciBA_(fn) {
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
-  try {
-    const ss = SpreadsheetApp.getActiveSpreadsheet();
-    let sh = ss.getSheetByName('Log Nomor BA');
-    if (!sh) {
-      sh = ss.insertSheet('Log Nomor BA');
-      sh.appendRow(['Waktu', 'Tahun', 'Bulan', 'Urut', 'Nomor BA', 'Perusahaan', 'Verifikator', 'Diambil oleh']);
-      sh.setFrozenRows(1);
-    }
-    const now = new Date();
-    const tahun = Number(Utilities.formatDate(now, 'Asia/Jakarta', 'yyyy'));
-    const bulan = Number(Utilities.formatDate(now, 'Asia/Jakarta', 'M'));
-    const props = PropertiesService.getScriptProperties();
-    const periode = tahun + '-' + String(bulan).padStart(2, '0');
-    const awal = props.getProperty('PERIODE_AWAL') === periode ? Number(props.getProperty('URUT_AWAL') || 1) : 1;
-    let maks = awal - 1;
-    sh.getDataRange().getValues().slice(1).forEach(function (r) {
-      if (Number(r[1]) === tahun && Number(r[2]) === bulan && Number(r[3]) > maks) maks = Number(r[3]);
-    });
-    const urut = maks + 1;
-    const no = String(urut).padStart(3, '0') + '/' + BA_KODE + '/' + BA_ROMAWI[bulan - 1] + '/' + tahun;
-    const bersih = function (x) { x = String(x || '').slice(0, 200); return /^[=+\-@]/.test(x) ? "'" + x : x; };
-    sh.appendRow([now, tahun, bulan, urut, no, bersih(req.perusahaan), bersih(req.verifikator), user.email + ' (' + user.nama + ')']);
-    return { ok: true, no_ba: no };
-  } finally {
-    try { lock.releaseLock(); } catch (x) {}
-  }
+  try { return fn(); } finally { try { lock.releaseLock(); } catch (x) {} }
+}
+function nomorBA_(user, req) {
+  if (!user.m && !user.v) throw gagal_('IZIN', 'Hanya Manajer atau Verifikator yang dapat mengambil nomor BA.');
+  return dalamKunciBA_(function () {
+    const sh = logBA_(), p = periodeBA_();
+    let maks = awalBA_(p.tahun, p.bulan) - 1;
+    barisBA_(sh, p.tahun, p.bulan).forEach(function (b) { maks = Math.max(maks, Number(b.v[3])); });
+    return { ok: true, no_ba: tulisNomorBA_(sh, user, p.tahun, p.bulan, maks + 1, req, p.now) };
+  });
+}
+
+// Manajer: daftar nomor satu bulan beserta nomor yang kosong (celah).
+function riwayatBA_(user, req) {
+  if (!user.m) throw gagal_('IZIN', 'Hanya Manajer.');
+  const p = periodeBA_(), tahun = Number(req.tahun) || p.tahun, bulan = Number(req.bulan) || p.bulan;
+  const sh = logBA_(), baris = barisBA_(sh, tahun, bulan);
+  let maks = awalBA_(tahun, bulan) - 1;
+  const ada = {};
+  baris.forEach(function (b) { const u = Number(b.v[3]); ada[u] = true; maks = Math.max(maks, u); });
+  const kosong = [];
+  for (let u = awalBA_(tahun, bulan); u <= maks; u++) if (!ada[u]) kosong.push(u);
+  baris.sort(function (a, b) { return Number(a.v[3]) - Number(b.v[3]); });
+  return {
+    ok: true, tahun: tahun, bulan: bulan, kosong: kosong,
+    daftar: baris.map(function (b) {
+      const v = b.v;
+      return { row: b.row, waktu: v[0] instanceof Date ? v[0].toISOString() : String(v[0]), urut: Number(v[3]), no: String(v[4]),
+        perusahaan: String(v[5]), verifikator: String(v[6]), oleh: String(v[7]), status: String(v[8] || 'Aktif'), diubah: String(v[9] || '') };
+    })
+  };
+}
+
+// Manajer: ambil nomor atas nama orang lain, dapat mengisi nomor kosong atau bulan sebelumnya.
+// req: perusahaan, verifikator, tahun/bulan (opsional), urut (opsional: nomor kosong yang dipilih)
+function pesanBA_(user, req) {
+  if (!user.m) throw gagal_('IZIN', 'Hanya Manajer.');
+  return dalamKunciBA_(function () {
+    const sh = logBA_(), p = periodeBA_();
+    const tahun = Number(req.tahun) || p.tahun, bulan = Number(req.bulan) || p.bulan;
+    if (bulan < 1 || bulan > 12 || tahun < 2020 || tahun > 2100) throw gagal_('DATA', 'Bulan atau tahun tidak valid.');
+    const baris = barisBA_(sh, tahun, bulan);
+    let maks = awalBA_(tahun, bulan) - 1;
+    const ada = {};
+    baris.forEach(function (b) { const u = Number(b.v[3]); ada[u] = true; maks = Math.max(maks, u); });
+    let urut = req.urut === undefined || req.urut === null || req.urut === '' ? maks + 1 : Number(req.urut);
+    if (!(urut >= 1) || urut !== Math.floor(urut) || urut > 9999) throw gagal_('DATA', 'Nomor urut tidak valid.');
+    if (ada[urut]) throw gagal_('DATA', 'Nomor ' + String(urut).padStart(3, '0') + ' bulan itu sudah ada di log.');
+    if (urut < awalBA_(tahun, bulan)) throw gagal_('DATA', 'Nomor itu sudah terpakai di sistem lama (di bawah URUT_AWAL).');
+    if (urut > maks + 1) throw gagal_('DATA', 'Nomor terlalu jauh. Nomor berikutnya adalah ' + String(maks + 1).padStart(3, '0') + '.');
+    return { ok: true, no_ba: tulisNomorBA_(sh, user, tahun, bulan, urut, req, p.now) };
+  });
+}
+
+// Manajer: ubah perusahaan, verifikator, atau status (Aktif/Batal) satu nomor. Nomor dan urutnya tidak berubah.
+function ubahBA_(user, req) {
+  if (!user.m) throw gagal_('IZIN', 'Hanya Manajer.');
+  return dalamKunciBA_(function () {
+    const sh = logBA_(), row = Number(req.row);
+    if (!(row >= 2) || row > sh.getLastRow()) throw gagal_('DATA', 'Baris tidak ditemukan. Muat ulang daftar.');
+    const v = sh.getRange(row, 1, 1, 10).getValues()[0];
+    if (String(v[4]) !== String(req.no)) throw gagal_('DATA', 'Data sudah berubah. Muat ulang daftar.');
+    const status = req.status === undefined ? String(v[8] || 'Aktif') : String(req.status);
+    if (status !== 'Aktif' && status !== 'Batal') throw gagal_('DATA', 'Status harus Aktif atau Batal.');
+    const per = req.perusahaan === undefined ? String(v[5]) : bersihBA_(req.perusahaan);
+    const ver = req.verifikator === undefined ? String(v[6]) : bersihBA_(req.verifikator);
+    const cat = user.email + ' ' + Utilities.formatDate(new Date(), 'Asia/Jakarta', 'dd/MM/yyyy HH:mm');
+    sh.getRange(row, 6, 1, 2).setValues([[per, ver]]);
+    sh.getRange(row, 9, 1, 2).setValues([[status, cat]]);
+    return { ok: true };
+  });
 }

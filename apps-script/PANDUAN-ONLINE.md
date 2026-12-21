@@ -63,5 +63,11 @@ Di mode online, nomor BA diambil oleh `Backend.gs` itu sendiri, lewat login Goog
 - Setiap nomor dicatat di tab `Log Nomor BA` beserta perusahaan, verifikator, dan akun pengambilnya. Tab dibuat otomatis saat nomor pertama diambil. Nomor yang diambil bersamaan dijaga dengan penguncian.
 - **Melanjutkan nomor dari sistem lama:** di Script properties isi `PERIODE_AWAL` dengan bulan berjalan (format `2026-12`, dua digit bulan) dan `URUT_AWAL` dengan nomor berikutnya (mis. `7` bila 006 sudah terpakai). Bulan sesudahnya otomatis mulai dari 001.
 - Setelah mengganti `Backend.gs`, lakukan Deploy > Manage deployments > Edit > New version > Deploy.
+- **Mengelola nomor (Manajer):** di Tim dan data, panel Penomoran BA otomatis menampilkan nomor per bulan. Manajer dapat:
+  - mengubah perusahaan atau verifikator pada suatu nomor, misalnya menukar dua nomor yang bergeser (nomornya sendiri tidak berubah);
+  - **Batalkan** atau **Aktifkan** satu nomor. Nomor batal tetap tercatat dan tidak dipakai ulang;
+  - **Pesan nomor** atas nama orang lain, untuk bulan terpilih (termasuk bulan lalu), dengan nomor berikutnya atau salah satu nomor kosong.
+  Setiap perubahan dicatat di kolom Diubah pada tab `Log Nomor BA`. Dokumen BA yang sudah terlanjur dibuat tidak berubah otomatis.
+- Sheet dari versi sebelumnya otomatis mendapat kolom Status dan Diubah saat nomor berikutnya diambil.
 - Panel pengisian alamat dan kunci di Tim dan data tidak muncul lagi di mode online. Skrip `PenomoranBA.gs` hanya dipakai bila BA dijalankan sendiri tanpa portal (mode lokal atau halaman BA mandiri).
 
