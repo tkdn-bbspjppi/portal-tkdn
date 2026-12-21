@@ -31,7 +31,7 @@
     if (!o) {
       o = document.createElement('div'); o.id = 'tkdn-login';
       o.style.cssText = 'position:fixed;inset:0;z-index:99;background:#0e3b43;display:flex;align-items:center;justify-content:center;font-family:"Public Sans",system-ui,sans-serif';
-      o.innerHTML = '<div style="background:#fff;border-radius:8px;padding:32px;width:min(92vw,380px);text-align:center"><h1 style="font:700 28px \'Barlow Semi Condensed\',sans-serif;margin:0 0 4px;color:#14262a">Sertifikasi TKDN</h1><p style="margin:0 0 20px;color:#53696e;font-size:14px">BBSPJPPI. Masuk dengan akun Google yang didaftarkan manajer.</p><div id="tkdn-gbtn" style="display:flex;justify-content:center;min-height:44px"></div><p id="tkdn-lmsg" style="margin:16px 0 0;color:#a8392a;font-size:14px"></p></div>';
+      o.innerHTML = '<div style="background:#fff;border-radius:8px;padding:32px;width:min(92vw,380px);text-align:center"><div style="display:flex;justify-content:center;align-items:center;gap:14px;margin-bottom:16px"><img src="apps/assets/logo-kemenperin.png" alt="Kementerian Perindustrian" style="height:48px"><img src="apps/assets/logo-bbspjppi.png" alt="BBSPJPPI" style="height:48px"></div><h1 style="font:700 28px \'Barlow Semi Condensed\',sans-serif;margin:0 0 4px;color:#14262a">Sertifikasi TKDN</h1><p style="margin:0 0 20px;color:#53696e;font-size:14px">BBSPJPPI. Masuk dengan akun Google yang didaftarkan manajer.</p><div id="tkdn-gbtn" style="display:flex;justify-content:center;min-height:44px"></div><p id="tkdn-lmsg" style="margin:16px 0 0;color:#a8392a;font-size:14px"></p></div>';
       document.body.appendChild(o);
     }
     o.querySelector('#tkdn-lmsg').textContent = msg || '';
