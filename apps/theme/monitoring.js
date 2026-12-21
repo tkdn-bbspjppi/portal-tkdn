@@ -12,6 +12,22 @@
   }
   const NAMA = { 'tab-dash': 'Dasbor monitoring', 'tab-input': 'Input proyek', 'tab-penawaran': 'Data penawaran', 'tab-update': 'Update progres', 'tab-beban': 'Beban verifikator' };
   addEventListener('DOMContentLoaded', () => {
+    /* Daftar kelengkapan dokumen: nama lengkap, satu per baris (nilai yang tersimpan ikut nama lengkap) */
+    const first = document.querySelector('input[name="kelengkapanDokumen"]');
+    if (first) {
+      const box = first.parentElement, ttl = box.querySelector('label');
+      const daftar = ['Surat kebenaran data dan dokumen', 'Surat komitmen kesiapan untuk dilakukan penghitungan dan verifikasi nilai TKDN', 'NIB', 'Akta Pendirian/Perubahan Terakhir', 'KBLI Sesuai'];
+      while (ttl.nextSibling) ttl.nextSibling.remove();
+      daftar.forEach(t => {
+        const l = document.createElement('label');
+        l.className = 'd-flex align-items-start gap-2 mb-1';
+        l.style.cursor = 'pointer';
+        const i = document.createElement('input');
+        i.type = 'checkbox'; i.name = 'kelengkapanDokumen'; i.value = t; i.className = 'mt-1';
+        const sp = document.createElement('span'); sp.textContent = t;
+        l.append(i, sp); box.append(l);
+      });
+    }
     const content = document.querySelector('.tab-content');
     if (!content) return;
     const h = document.createElement('h1');
