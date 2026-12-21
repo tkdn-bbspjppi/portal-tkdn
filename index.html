@@ -176,7 +176,10 @@ function saveOnline(){
   const o={...j};DERIVED.forEach(k=>delete o[k]);const json=JSON.stringify(o);
   const i=rows.findIndex(r=>r[0]===j.id);
   if(i<0){sh.appendRow([j.id,json]);rows.push([j.id,json])}
-  else if(rows[i][1]!==json){sh.getRange(i+1,2).setValue(json);rows[i][1]=json}})}
+  else if(rows[i][1]!==json){sh.getRange(i+1,2).setValue(json);rows[i][1]=json}});
+ /* manajer: bersihkan data alur milik proyek yang sudah dihapus dari DataProyek */
+ if(meOn().m){const ada=new Set(rowsOf('DataProyek').map(r=>String(r[0])));
+  if(ada.has('ID Proyek'))for(let i=rows.length-1;i>=0;i--)if(rows[i][0]!==''&&!ada.has(String(rows[i][0])))sh.deleteRow(i+1)}}
 function hydrate(){
  rowsOf('PortalJob').forEach(r=>{let o;try{o=JSON.parse(r[1])}catch(e){return}
   const j=db.jobs.find(x=>x.id===r[0]);if(j)Object.assign(j,o);else db.jobs.push(Object.assign({id:r[0]},o))})}
