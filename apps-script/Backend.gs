@@ -119,7 +119,39 @@ function daftar_(email, req) {
     if (baris.filter(function (x) { return x.v[5] === 'Menunggu'; }).length >= 200) throw gagal_('INPUT', 'Antrean permohonan penuh. Hubungi manajer.');
     mohonSheet_().appendRow([email, aman_(nama), "'" + hp, peran, wib_(), 'Menunggu', '', '']);
   } finally { lock.releaseLock(); }
+  beritahuManajer_('Permohonan akses baru', nama + ' (' + email + ', ' + peran + (hp ? ', HP ' + hp : '') + ') meminta akses ke portal TKDN. Buka menu Tim dan data > Permohonan akses untuk menyetujui atau menolak.');
   return { ok: true, status: 'MENUNGGU' };
+}
+
+/* ---------------- pemberitahuan (email, dan WhatsApp bila token Fonnte diisi) ----------------
+ * Properti skrip opsional: NOTIF = off (matikan semua), FONNTE_TOKEN, PORTAL_URL.
+ * Kegagalan kirim tidak menggagalkan permohonan. Perlu izin kirim email saat deploy. */
+function tautan_() { const u = PropertiesService.getScriptProperties().getProperty('PORTAL_URL'); return u ? '\n\n' + u : ''; }
+
+function kirimEmail_(ke, subjek, isi) {
+  try {
+    if (PropertiesService.getScriptProperties().getProperty('NOTIF') === 'off') return;
+    MailApp.sendEmail({ to: ke, subject: '[Portal TKDN] ' + subjek, body: isi, name: 'Portal TKDN BBSPJPPI' });
+  } catch (e) { console.log('Gagal kirim email: ' + e); }
+}
+
+function kirimWa_(hp, pesan) {
+  try {
+    const t = PropertiesService.getScriptProperties().getProperty('FONNTE_TOKEN');
+    if (!t || !hp) return;
+    let no = String(hp).replace(/[^0-9]/g, '');
+    if (no.indexOf('0') === 0) no = '62' + no.slice(1);
+    UrlFetchApp.fetch('https://api.fonnte.com/send', { method: 'post', payload: { target: no, message: pesan }, headers: { Authorization: t }, muteHttpExceptions: true });
+  } catch (e) { console.log('Gagal kirim WA: ' + e); }
+}
+
+function beritahuManajer_(subjek, isi) {
+  if (PropertiesService.getScriptProperties().getProperty('NOTIF') === 'off') return;
+  bacaTab_('Pengguna').filter(function (r) { return !r.del && r.v && (r.v[2] === true || String(r.v[2]).toLowerCase() === 'true') && r.v[6] !== false; })
+    .forEach(function (r) {
+      kirimEmail_(String(r.v[0]), subjek, isi + tautan_());
+      kirimWa_(r.v[5], '[PORTAL TKDN] ' + subjek + '\n' + isi + tautan_());
+    });
 }
 
 function daftarMohon_(user) {
@@ -147,6 +179,8 @@ function putuskan_(user, req) {
       }
     }
     sh.getRange(r.baris, 6, 1, 3).setValues([[req.setuju ? 'Disetujui' : 'Ditolak', user.email, wib_()]]);
+    kirimEmail_(email, req.setuju ? 'Akses portal TKDN disetujui' : 'Permohonan akses portal TKDN ditolak',
+      req.setuju ? 'Permohonan akses Anda disetujui. Silakan buka portal dan masuk dengan akun Google ini.' + tautan_() : 'Permohonan akses Anda tidak disetujui. Hubungi manajer bila ada pertanyaan.');
   } finally { lock.releaseLock(); }
   return { ok: true };
 }
