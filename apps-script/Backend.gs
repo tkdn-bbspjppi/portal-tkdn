@@ -28,7 +28,13 @@ function doGet() { return out_({ ok: true, pesan: 'Backend portal TKDN aktif.' }
 function doPost(e) {
   try {
     const req = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    if (req.action === 'status' || req.action === 'daftar') {
+      const em = emailDari_(req.token);
+      return out_(req.action === 'status' ? statusMohon_(em) : daftar_(em, req));
+    }
     const user = auth_(req.token);
+    if (req.action === 'permohonan') return out_(daftarMohon_(user));
+    if (req.action === 'putuskan') return out_(putuskan_(user, req));
     if (req.action === 'pull') return out_(pull_(user, Number(req.since) || 0));
     if (req.action === 'push') return out_(push_(user, req.ops || []));
     if (req.action === 'upload') return out_(upload_(user, req));
@@ -41,6 +47,21 @@ function doPost(e) {
 
 /* ---------------- login dan peran ---------------- */
 function auth_(token) {
+  const email = emailDari_(token);
+  let u = cariUser_(email);
+  if (!u) {
+    const awal = String(PropertiesService.getScriptProperties().getProperty('ADMIN_AWAL') || '').toLowerCase();
+    const kosong = bacaTab_('Pengguna').filter(r => !r.del).length === 0;
+    if (kosong && awal && awal === email) {
+      tulisBaris_('Pengguna', null, [email, 'Manajer', true, false, false, '', true], seqBaru_());
+      u = cariUser_(email);
+    }
+  }
+  if (!u) throw gagal_('NOUSER', 'Akun ' + email + ' belum terdaftar.');
+  return u;
+}
+
+function emailDari_(token) {
   if (!token) throw gagal_('LOGIN', 'Belum masuk.');
   const cache = CacheService.getScriptCache();
   const key = 't' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, token));
@@ -56,17 +77,78 @@ function auth_(token) {
     const sisa = Math.floor(Number(info.exp) - Date.now() / 1000);
     cache.put(key, email, Math.max(1, Math.min(300, sisa)));
   }
-  let u = cariUser_(email);
-  if (!u) {
-    const awal = String(PropertiesService.getScriptProperties().getProperty('ADMIN_AWAL') || '').toLowerCase();
-    const kosong = bacaTab_('Pengguna').filter(r => !r.del).length === 0;
-    if (kosong && awal && awal === email) {
-      tulisBaris_('Pengguna', null, [email, 'Manajer', true, false, false, '', true], seqBaru_());
-      u = cariUser_(email);
+  return email;
+}
+
+/* ---------------- permohonan akun (disetujui manajer) ---------------- */
+const MOHON = 'Permohonan';
+const MOHON_KOL = ['Email', 'Nama', 'No HP', 'Peran diminta', 'Waktu', 'Status', 'Diputuskan oleh', 'Waktu putusan'];
+
+function mohonSheet_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sh = ss.getSheetByName(MOHON);
+  if (!sh) { sh = ss.insertSheet(MOHON); sh.getRange(1, 1, 1, MOHON_KOL.length).setValues([MOHON_KOL]); sh.setFrozenRows(1); }
+  return sh;
+}
+function mohonBaris_() {
+  const sh = mohonSheet_(), n = sh.getLastRow();
+  if (n < 2) return [];
+  return sh.getRange(2, 1, n - 1, MOHON_KOL.length).getValues().map(function (v, i) { return { v: v, baris: i + 2 }; });
+}
+const wib_ = function () { return Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyyy-MM-dd HH:mm'); };
+
+function statusMohon_(email) {
+  if (cariUser_(email)) return { ok: true, status: 'TERDAFTAR' };
+  const r = mohonBaris_().find(function (x) { return String(x.v[0]).toLowerCase() === email; });
+  return { ok: true, email: email, status: r ? String(r.v[5]).toUpperCase() : 'BELUM' };
+}
+
+function daftar_(email, req) {
+  const st = statusMohon_(email).status;
+  if (st === 'TERDAFTAR') throw gagal_('INPUT', 'Akun sudah terdaftar. Muat ulang halaman lalu masuk.');
+  if (st === 'MENUNGGU') throw gagal_('INPUT', 'Permohonan Anda sudah dikirim dan menunggu persetujuan manajer.');
+  if (st === 'DITOLAK') throw gagal_('INPUT', 'Permohonan Anda sebelumnya ditolak. Hubungi manajer.');
+  const nama = String(req.nama || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+  const hp = String(req.hp || '').replace(/[^0-9+]/g, '').slice(0, 20);
+  const peran = req.peran === 'QC' ? 'QC' : 'Verifikator';
+  if (nama.length < 3) throw gagal_('INPUT', 'Isi nama lengkap.');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const baris = mohonBaris_();
+    if (baris.filter(function (x) { return x.v[5] === 'Menunggu'; }).length >= 200) throw gagal_('INPUT', 'Antrean permohonan penuh. Hubungi manajer.');
+    mohonSheet_().appendRow([email, aman_(nama), "'" + hp, peran, wib_(), 'Menunggu', '', '']);
+  } finally { lock.releaseLock(); }
+  return { ok: true, status: 'MENUNGGU' };
+}
+
+function daftarMohon_(user) {
+  if (!user.m) throw gagal_('IZIN', 'Hanya manajer.');
+  const list = mohonBaris_().filter(function (x) { return x.v[5] === 'Menunggu'; }).map(function (x) {
+    return { email: String(x.v[0]), nama: String(x.v[1]), hp: String(x.v[2]).replace(/^'/, ''), peran: String(x.v[3]), waktu: String(x.v[4]) };
+  });
+  return { ok: true, daftar: list };
+}
+
+function putuskan_(user, req) {
+  if (!user.m) throw gagal_('IZIN', 'Hanya manajer.');
+  const email = String(req.email || '').toLowerCase();
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const r = mohonBaris_().find(function (x) { return String(x.v[0]).toLowerCase() === email && x.v[5] === 'Menunggu'; });
+    if (!r) throw gagal_('INPUT', 'Permohonan tidak ditemukan atau sudah diputuskan.');
+    const sh = mohonSheet_();
+    if (req.setuju) {
+      if (!cariUser_(email)) {
+        const peran = String(r.v[3]) === 'QC' ? 'QC' : 'Verifikator';
+        const ada = bacaTab_('Pengguna').find(function (x) { return !x.del && String(x.v[0]).toLowerCase() === email; });
+        if (!ada) tulisBaris_('Pengguna', null, [email, String(r.v[1]), false, peran === 'Verifikator', peran === 'QC', String(r.v[2]).replace(/^'/, ''), true], seqBaru_());
+      }
     }
-  }
-  if (!u) throw gagal_('NOUSER', 'Akun ' + email + ' belum didaftarkan. Hubungi manajer.');
-  return u;
+    sh.getRange(r.baris, 6, 1, 3).setValues([[req.setuju ? 'Disetujui' : 'Ditolak', user.email, wib_()]]);
+  } finally { lock.releaseLock(); }
+  return { ok: true };
 }
 
 function cariUser_(email) {
@@ -82,6 +164,7 @@ function cariUser_(email) {
 function pull_(user, since) {
   const sekarang = Number(PropertiesService.getScriptProperties().getProperty('SEQ') || 0);
   const res = { ok: true, seq: sekarang, me: user, full: since === 0 || since > sekarang, ch: [] };
+  if (user.m) res.mohon = mohonBaris_().filter(function (x) { return x.v[5] === 'Menunggu'; }).length;
   if (res.full) since = 0;
   if (sekarang === since) return res;
   Object.keys(TAB).forEach(function (s) {

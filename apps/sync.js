@@ -19,7 +19,7 @@
   const hash = v => JSON.stringify(v, rep);
 
   const me = { v: null };
-  const api = { me: null, onChange: () => {}, onStatus: () => {}, status: '' };
+  const api = { mohon: 0, onMohon: () => {}, me: null, onChange: () => {}, onStatus: () => {}, status: '' };
   const status = (t) => { api.status = t; api.onStatus(t); };
 
   /* ---------- login ---------- */
@@ -31,7 +31,7 @@
     if (!o) {
       o = document.createElement('div'); o.id = 'tkdn-login';
       o.style.cssText = 'position:fixed;inset:0;z-index:99;background:#0e3b43;display:flex;align-items:center;justify-content:center;font-family:"Public Sans",system-ui,sans-serif';
-      o.innerHTML = '<div style="background:#fff;border-radius:8px;padding:32px;width:min(92vw,380px);text-align:center"><div style="display:flex;justify-content:center;align-items:center;gap:14px;margin-bottom:16px"><img src="apps/assets/logo-kemenperin.png" alt="Kementerian Perindustrian" style="height:48px"><img src="apps/assets/logo-bbspjppi.png" alt="BBSPJPPI" style="height:48px"></div><h1 style="font:700 28px \'Barlow Semi Condensed\',sans-serif;margin:0 0 4px;color:#14262a">Sertifikasi TKDN</h1><p style="margin:0 0 20px;color:#53696e;font-size:14px">BBSPJPPI. Masuk dengan akun Google yang didaftarkan manajer.</p><div id="tkdn-gbtn" style="display:flex;justify-content:center;min-height:44px"></div><p id="tkdn-lmsg" style="margin:16px 0 0;color:#a8392a;font-size:14px"></p></div>';
+      o.innerHTML = '<div style="background:#fff;border-radius:8px;padding:32px;width:min(92vw,380px);text-align:center"><div style="display:flex;justify-content:center;align-items:center;gap:14px;margin-bottom:16px"><img src="apps/assets/logo-kemenperin.png" alt="Kementerian Perindustrian" style="height:48px"><img src="apps/assets/logo-bbspjppi.png" alt="BBSPJPPI" style="height:48px"></div><h1 style="font:700 28px \'Barlow Semi Condensed\',sans-serif;margin:0 0 4px;color:#14262a">Sertifikasi TKDN</h1><p style="margin:0 0 20px;color:#53696e;font-size:14px">BBSPJPPI. Masuk dengan akun Google. Akun baru dapat mengajukan akses untuk disetujui manajer.</p><div id="tkdn-gbtn" style="display:flex;justify-content:center;min-height:44px"></div><p id="tkdn-lmsg" style="margin:16px 0 0;color:#a8392a;font-size:14px"></p></div>';
       document.body.appendChild(o);
     }
     o.querySelector('#tkdn-lmsg').textContent = msg || '';
@@ -52,6 +52,60 @@
   }
   const needLogin = msg => new Promise(res => { loginDone = () => { document.getElementById('tkdn-login').style.display = 'none'; res(); }; overlay(msg, true); });
 
+  /* ---------- akun belum terdaftar: ajukan akses, disetujui manajer ---------- */
+  const esc = x => String(x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  async function raw(action, body) {
+    const r = await fetch(CFG.backend, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ action, token: tok() }, body)), redirect: 'follow' });
+    return r.json();
+  }
+  function daftarUI() {
+    return new Promise(resolve => {
+      overlay('', false);
+      const o = document.getElementById('tkdn-login'), box = o.querySelector('#tkdn-gbtn'), msg = o.querySelector('#tkdn-lmsg');
+      const selesai = () => { o.style.display = 'none'; resolve(); };
+      const ganti = () => { try { sessionStorage.removeItem(TKEY); } catch (e) {} msg.textContent = ''; loginDone = selesai; drawButton(); };
+      const field = 'width:100%;box-sizing:border-box;padding:9px;border:1px solid #cdd9da;border-radius:6px;font:inherit;margin:4px 0 10px';
+      const aksi = 'border:0;border-radius:6px;padding:10px 16px;font:600 14px inherit;cursor:pointer;background:#176f6a;color:#fff;margin:2px';
+      const tautan = '<button id="rg-ganti" style="background:none;border:0;color:#176f6a;text-decoration:underline;cursor:pointer;font:inherit;margin-top:10px">Pakai akun Google lain</button>';
+      box.style.display = 'block'; box.style.textAlign = 'left';
+      const pesan = (judul, isi, tombol) => {
+        box.innerHTML = '<p style="margin:0 0 6px;color:#14262a;font-weight:600;text-align:center">' + judul + '</p><p style="margin:0 0 12px;color:#53696e;font-size:14px;text-align:center">' + isi + '</p><div style="text-align:center">' + (tombol || '') + tautan + '</div>';
+        box.querySelector('#rg-ganti').onclick = ganti;
+        const c = box.querySelector('#rg-cek'); if (c) c.onclick = cek;
+      };
+      const form = email => {
+        box.innerHTML = '<p style="margin:0 0 10px;color:#53696e;font-size:14px;text-align:center">Akun <b>' + esc(email) + '</b> belum terdaftar. Ajukan akses, manajer akan memeriksanya.</p>' +
+          '<label style="font-size:13px;color:#53696e">Nama lengkap<input id="rg-nama" style="' + field + '" maxlength="80"></label>' +
+          '<label style="font-size:13px;color:#53696e">No. HP<input id="rg-hp" inputmode="tel" style="' + field + '" maxlength="20"></label>' +
+          '<label style="font-size:13px;color:#53696e">Peran yang diminta<select id="rg-peran" style="' + field + '"><option>Verifikator</option><option>QC</option></select></label>' +
+          '<div style="text-align:center"><button id="rg-kirim" style="' + aksi + '">Kirim permohonan</button>' + tautan + '</div>';
+        box.querySelector('#rg-ganti').onclick = ganti;
+        box.querySelector('#rg-kirim').onclick = async () => {
+          msg.textContent = '';
+          const nama = box.querySelector('#rg-nama').value.trim();
+          if (nama.length < 3) { msg.textContent = 'Isi nama lengkap.'; return; }
+          try {
+            const j = await raw('daftar', { nama, hp: box.querySelector('#rg-hp').value, peran: box.querySelector('#rg-peran').value });
+            if (!j.ok) { msg.textContent = j.error; return; }
+            cek();
+          } catch (e) { msg.textContent = 'Tidak tersambung. Coba lagi.'; }
+        };
+      };
+      const cek = async () => {
+        msg.textContent = '';
+        try {
+          const s = await raw('status');
+          if (!s.ok) { if (s.kode === 'LOGIN') return ganti(); msg.textContent = s.error; return; }
+          if (s.status === 'TERDAFTAR') return selesai();
+          if (s.status === 'BELUM') return form(s.email);
+          if (s.status === 'MENUNGGU') return pesan('Menunggu persetujuan manajer', 'Permohonan untuk ' + esc(s.email) + ' sudah dikirim. Anda dapat masuk setelah disetujui.', '<button id="rg-cek" style="' + aksi + '">Periksa lagi</button>');
+          pesan('Permohonan ditolak', 'Permohonan untuk ' + esc(s.email) + ' tidak disetujui. Hubungi manajer.');
+        } catch (e) { msg.textContent = 'Tidak tersambung. Coba lagi.'; }
+      };
+      cek();
+    });
+  }
+
   /* ---------- panggilan ke server ---------- */
   async function call(action, body) {
     for (;;) {
@@ -63,7 +117,7 @@
       } catch (e) { status('Tidak tersambung'); throw e; }
       if (j.ok) return j;
       if (j.kode === 'LOGIN') { sessionStorage.removeItem(TKEY); await needLogin(j.error); continue; }
-      if (j.kode === 'NOUSER') { sessionStorage.removeItem(TKEY); overlay(j.error, true); await new Promise(r => { loginDone = () => { document.getElementById('tkdn-login').style.display = 'none'; r(); }; }); continue; }
+      if (j.kode === 'NOUSER') { await daftarUI(); continue; }
       throw new Error(j.error || 'Kesalahan server');
     }
   }
@@ -130,6 +184,7 @@
     if (list.length || res.full) G().apply(list);
     res.ch.forEach(c => { if (c.d) { if (st.synced[c.s]) delete st.synced[c.s][c.r]; } else mark(c.s, c.r, dec(c.v), c.q); });
     st.seq = res.seq; save();
+    if (res.mohon !== undefined && res.mohon !== api.mohon) { api.mohon = res.mohon; api.onMohon(); }
     status('Tersinkron ' + new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }));
     return list;
   }
@@ -152,6 +207,7 @@
     return list;
   };
   api.flush = flush;
+  api.refresh = async () => { await flush(); const l = await pull(); if (l.length) api.onChange(l, ''); };
   api.call = call;
   api.logout = function () { try { sessionStorage.removeItem(TKEY); } catch (e) {} resetLocal(); location.reload(); };
   window.TKDNSYNC = api;

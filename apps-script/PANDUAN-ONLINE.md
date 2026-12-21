@@ -35,7 +35,9 @@ Commit dan push. Aktifkan GitHub Pages (Settings > Pages > branch `main`, folder
 ## 6. Pertama kali
 1. Manajer pertama (email `ADMIN_AWAL`) membuka portal dan masuk dengan Google. Tab data di Sheet dibuat otomatis.
 2. Di **Tim dan data**, manajer menambah email verifikator dan QC, lalu mengatur peran.
-3. Pengguna lain masuk dengan email yang didaftarkan. Email yang belum terdaftar ditolak.
+3. Pengguna baru cukup membuka portal dan masuk dengan Google. Bila akunnya belum terdaftar, muncul formulir **Ajukan akses** (nama, no. HP, peran yang diminta). Permohonan masuk ke tab `Permohonan` di Sheet dan muncul di **Tim dan data > Permohonan akses** (ada angka penanda pada menu). Manajer memilih **Setujui** atau **Tolak**. Setelah disetujui, pemohon menekan **Periksa lagi** dan langsung masuk dengan peran yang diminta; peran dapat diubah di tabel pengguna.
+4. Akun yang ditolak tidak dapat mengajukan lagi sendiri. Manajer masih dapat menambahkannya manual lewat **Tambah pengguna**.
+5. Skrip membatasi 200 permohonan yang menunggu dan hanya satu permohonan per email. Setelah memperbarui `Backend.gs`, deploy ulang sebagai New version.
 
 ## Berkas di Google Drive
 - Di halaman pekerjaan ada panel **Berkas pekerjaan**: verifikator, QC, dan manajer pekerjaan itu dapat mengunggah hasil BA, LHV, atau lembar QC (PDF, Word, Excel, gambar, maks. 15 MB) dan mengunduhnya.
