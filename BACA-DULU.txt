@@ -32,3 +32,9 @@ Batasan prototipe
 
 MODE ONLINE (data bersama lewat Google Sheet)
   Lihat apps-script/PANDUAN-ONLINE.md. Selama apps/config.js kosong, portal berjalan sebagai prototipe lokal seperti biasa.
+
+MEMPERBARUI LHV, QC, DAN BERITA ACARA
+  Klik dua kali Perbarui-Aplikasi.bat. Skrip mengunduh versi terbaru dari GitHub, menyimpan versi lama di folder _cadangan,
+  lalu memasang ulang penyesuaian portal. Untuk satu aplikasi saja: Perbarui-Aplikasi.bat lhv (atau qc, ba).
+  Periksa ringkasan di akhir: baris berawalan PERINGATAN berarti ada penyesuaian yang perlu dicek manual.
+  Setelah itu jalankan portal, uji satu pekerjaan, lalu commit dan push ke GitHub bila hasilnya baik.
