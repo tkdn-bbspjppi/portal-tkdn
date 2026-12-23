@@ -78,7 +78,7 @@ iframe#frame{width:100%;height:80vh;border:1px solid var(--line);border-radius:6
 summary.btn{display:inline-block;list-style:none}
 .cal{font-size:12px}.cal th,.cal td{padding:5px;text-align:center;border:1px solid var(--line)}
 .cal th:first-child,.cal td:first-child{text-align:left;white-space:nowrap}
-.cal td.busy{background:var(--teal);color:#fff;cursor:pointer}.cal td.clash{background:var(--brick);color:#fff;cursor:pointer}.cal .we{background:var(--mist)}
+.cal td.busy{background:var(--teal);color:#fff;cursor:pointer}.cal td.clash{background:var(--brick);color:#fff;cursor:pointer}.cal .we{background:var(--mist)}.cal th.hol,.cal td.hol{background:#f4dcd7;color:var(--brick);font-weight:600}.cal td.hol{background:#f8e9e6}
 #doc{position:fixed;inset:0;background:#14262acc;overflow:auto;padding:20px;z-index:5;display:none}
 .sheet{background:#fff;max-width:794px;margin:0 auto;padding:48px;font-size:13px;color:#000}
 .sheet h2,.sheet h3{text-align:center;margin:0 0 4px}.sheet h3{font-size:15px;margin:16px 0 6px;text-align:left}
@@ -125,7 +125,9 @@ const APPS={5:['ba','Berita acara'],6:['lhv','LHV'],7:['qc','Form evaluator QC']
 const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const date=s=>new Date(s+'T00:00:00');
 const today=()=>iso(new Date());
-const isWork=d=>d.getDay()%6!==0;
+const holi=d=>{const k=iso(d);return (window.TKDN_HOLIDAYS||[]).includes(k)};
+const holiName=d=>{const k=iso(d),x=(window.TKDN_LIBUR||{})[k];return x?x.nama+(x.jenis==='Cuti bersama'?' (cuti bersama)':''):'Hari libur'};
+const isWork=d=>d.getDay()%6!==0&&!holi(d);
 function addWork(s,n){const d=date(s);const dir=n<0?-1:1;let k=Math.abs(n);while(k){d.setDate(d.getDate()+dir);if(isWork(d))k--}return iso(d)}
 const fmt=s=>s?date(s).toLocaleDateString('id-ID',{day:'numeric',month:'short',year:'numeric'}):'-';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -319,8 +321,8 @@ function jobsPage(){
 function loadPage(){
  const days=[];let d=date(today());d.setDate(d.getDate()-((d.getDay()+6)%7));
  for(let i=0;i<21;i++){days.push(new Date(d));d.setDate(d.getDate()+1)}
- return head('Kalender verlap','Kunjungan lapangan selama tiga minggu. Merah berarti jadwal bentrok.')+
- `<div class="panel scroll"><table class="cal"><tr><th>Verifikator</th>${days.map(x=>`<th class="${isWork(x)?'':'we'}">${x.getDate()}<br>${x.toLocaleDateString('id-ID',{month:'short'})}</th>`).join('')}</tr>${db.staff.filter(s=>s.v).map(s=>`<tr><td>${esc(s.name)}</td>${days.map(x=>{const hit=db.jobs.filter(j=>j.v===s.id&&j.visit===iso(x));return hit.length?`<td class="${hit.length>1?'clash':'busy'}" data-job="${hit[0].id}" title="${esc(hit.map(h=>h.company).join(', '))}">${hit.length}</td>`:`<td class="${isWork(x)?'':'we'}"></td>`}).join('')}</tr>`).join('')}</table></div>`;
+ return head('Kalender verlap','Kunjungan lapangan selama tiga minggu. Merah berarti jadwal bentrok. Abu-abu akhir pekan, merah muda tanggal merah (arahkan kursor untuk nama hari liburnya).')+
+ `<div class="panel scroll"><table class="cal"><tr><th>Verifikator</th>${days.map(x=>`<th class="${holi(x)?'hol':isWork(x)?'':'we'}"${holi(x)?` title="${esc(holiName(x))}"`:''}>${x.getDate()}<br>${x.toLocaleDateString('id-ID',{month:'short'})}</th>`).join('')}</tr>${db.staff.filter(s=>s.v).map(s=>`<tr><td>${esc(s.name)}</td>${days.map(x=>{const hit=db.jobs.filter(j=>j.v===s.id&&j.visit===iso(x));return hit.length?`<td class="${hit.length>1?'clash':'busy'}" data-job="${hit[0].id}" title="${esc(hit.map(h=>h.company).join(', '))}">${hit.length}</td>`:`<td class="${holi(x)?'hol':isWork(x)?'':'we'}"${holi(x)?` title="${esc(holiName(x))}"`:''}></td>`}).join('')}</tr>`).join('')}</table></div>`;
 }
 const LS=k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}};
 function teamPage(){
@@ -487,7 +489,7 @@ function submitStage(f){
   if(load(d.v)>=MAXLOAD&&j.v!==d.v&&!confirm('Beban verifikator ini sudah mencapai batas. Tetap tugaskan?'))return;j.v=d.v;if(!j.q&&j.stage>2)j.stage=2;
   if(MON[j.id].tahapan==='Verifikasi Admin')move(j,'Perusahaan Kirim Dokumen',{verifikatorBaru:person(d.v)});else setCell(j.id,10,person(d.v));
   setCell(j.id,11,j.q?person(j.q):'-')}
- if(i===1){if(!isWork(date(d.visit)))return toast('Pilih hari kerja, bukan Sabtu atau Minggu.');
+ if(i===1){if(!isWork(date(d.visit)))return toast(holi(date(d.visit))?'Tanggal merah: '+holiName(date(d.visit))+'. Pilih hari kerja.':'Pilih hari kerja, bukan Sabtu atau Minggu.');
   if(i===j.stage&&d.visit<today())return toast('Tanggal kunjungan sudah lewat.');
   const c=clash(j,j.v,d.visit);if(c)return toast(`Bentrok dengan kunjungan ke ${c.company}. Pilih tanggal lain.`);Object.assign(j,d)}
  if(i===2){j.q=d.q;setCell(j.id,11,person(d.q))}

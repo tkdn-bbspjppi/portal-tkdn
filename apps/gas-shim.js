@@ -93,9 +93,13 @@
   let libur = [];
   try {
     const hx = new XMLHttpRequest(); hx.open('GET', new URL('hari-libur.json', base), false); hx.send();
-    if (hx.status === 200) libur = JSON.parse(hx.responseText).map(x => String(x.tanggal));
+    if (hx.status === 200) {
+      const arr = JSON.parse(hx.responseText);
+      libur = arr.map(x => String(x.tanggal));
+      window.TKDN_LIBUR = Object.fromEntries(arr.map(x => [String(x.tanggal), { nama: x.nama, jenis: x.jenis }]));
+    }
   } catch (e) {}
-  const tambah = '\ntry{__LIBUR.forEach(function(d){if(HOLIDAYS.indexOf(d)<0)HOLIDAYS.push(d)})}catch(e){}';
+  const tambah = '\ntry{__LIBUR.forEach(function(d){if(HOLIDAYS.indexOf(d)<0)HOLIDAYS.push(d)});window.TKDN_HOLIDAYS=HOLIDAYS}catch(e){}';
   window.GAS = new Function('__LIBUR', ...Object.keys(services), code + tambah + '\nreturn {' + names.join(',') + '};')(libur, ...Object.values(services));
   window.GASSHEETS = {
     ss: () => SpreadsheetApp.getActiveSpreadsheet(),
