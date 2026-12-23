@@ -97,6 +97,8 @@ input:focus,select:focus,button:focus-visible{outline:2px solid var(--accent);ou
 .up .prev img{max-width:100%;max-height:100%}
 .rule{display:flex;align-items:center;gap:10px;padding:8px 12px;border-top:1px solid var(--line)}
 .rule:first-child{border-top:0}.rule span{flex:1}
+.rbadge{font-size:12.5px;font-weight:700;padding:4px 11px;border-radius:99px;background:var(--soft);color:var(--muted);white-space:nowrap}
+.rbadge.admin{background:var(--ok-soft);color:var(--ok)}.rbadge.user{background:var(--soft);color:var(--ink)}
 .help h3{font-size:15px;margin:20px 0 6px}.help h3:first-of-type{margin-top:4px}
 .help p{margin:6px 0}.help ol,.help ul{margin:6px 0 0;padding-left:22px}.help li{margin:5px 0}
 .help table{width:100%;border-collapse:collapse;margin-top:8px;font-size:13.5px}
@@ -120,6 +122,7 @@ input:focus,select:focus,button:focus-visible{outline:2px solid var(--accent);ou
     <button role="tab" id="tab-master" aria-selected="false" data-tab="master">Penandatangan &amp; Data</button>
     <button role="tab" id="tab-help" aria-selected="false" data-tab="help">Petunjuk</button>
   </nav>
+  <span class="rbadge" id="role-badge" title="Tingkat akses saat ini"></span>
 </div></header>
 
 <main>
@@ -176,7 +179,7 @@ input:focus,select:focus,button:focus-visible{outline:2px solid var(--accent);ou
       <div><label class="f">Peran</label><div class="checks"><label><input type="checkbox" id="m-assessor" checked> Assessor</label><label><input type="checkbox" id="m-pemeriksa"> Pemeriksa</label></div></div>
       <div class="full"><label class="f">File tanda tangan</label>
         <div class="up"><div class="prev" id="m-prev">Belum ada</div><input type="file" id="m-file" accept="image/png,image/jpeg,image/webp"></div></div>
-      <div id="pin-cur-wrap" hidden><label class="f" for="m-pin" id="m-pin-lbl">PIN tanda tangan ini</label><input type="password" id="m-pin" autocomplete="off"></div>
+      <div id="pin-cur-wrap" hidden><label class="f" for="m-pin" id="m-pin-lbl">PIN tanda tangan ini</label><input type="password" id="m-pin" autocomplete="off"><div class="hint" id="m-pin-forgot"></div></div>
       <div id="pin-new-wrap" hidden><label class="f" for="m-newpin" id="m-newpin-lbl">PIN</label><input type="password" id="m-newpin" autocomplete="off"><div class="hint" id="m-pin-hint"></div></div>
     </div>
     <div style="display:flex;gap:8px;margin-top:14px">
@@ -802,6 +805,8 @@ const signer=id=>master.signers.find(s=>s.id===id);
 
 /* ---------- Penyimpanan bersama (Google Apps Script) ---------- */
 const DEFAULT_SYNC_URL='';
+/* Kontak admin yang ditampilkan pada pesan "Lupa PIN", mis. 'Bapak Agung, WA 08xx-xxxx-xxxx'. Kosongkan bila tidak ingin ditampilkan. */
+const ADMIN_CONTACT='';
 const syncCfg=()=>store.get('qcSync',null)||{url:DEFAULT_SYNC_URL,key:''};
 const syncOn=()=>{const c=syncCfg();return !!(c.url&&c.key)};
 async function api(action,payload={}){
@@ -818,7 +823,13 @@ function applyServer(j){
   if(j.role)store.set('qcSync',{...syncCfg(),role:j.role});
   master={signers:j.master.signers||[],rules:j.master.rules||[]};store.set('qcMaster',master);renderMaster();renderSelects();
 }
+function updateBadge(){
+  const el=$('#role-badge');if(!el)return;
+  if(!syncOn()){el.textContent='Belum terhubung';el.className='rbadge';el.title='Data hanya di browser ini. Hubungkan di tab Penandatangan & Data.';return}
+  const a=isAdmin();el.textContent=a?'Admin':'Pengguna';el.className='rbadge '+(a?'admin':'user');el.title=a?'Terhubung sebagai Admin':'Terhubung sebagai Pengguna';
+}
 function setSyncState(kind,msg){
+  updateBadge();
   const el=$('#sync-sub');if(!el)return;
   el.textContent=kind==='off'?'Belum terhubung. Data penandatangan hanya tersimpan di browser ini.':kind==='load'?'Menghubungkan…':kind==='ok'?'Terhubung sebagai '+(isAdmin()?'Admin':'Pengguna')+'. Data penandatangan dipakai bersama semua pengguna.':'Gagal terhubung: '+msg+' (memakai salinan terakhir di browser ini).';
   el.style.color=kind==='ok'?'var(--ok)':kind==='err'?'var(--bad)':'';
@@ -963,7 +974,7 @@ function renderMaster(){
   $('#m-list').innerHTML=master.signers.length?master.signers.map(s=>`<div class="signer" data-id="${s.id}">
     <div class="thumb">${s.sig?`<img alt="" src="${s.sig}">`:'<span>tanpa TTD</span>'}</div>
     <div class="info"><b>${esc(s.name)}</b>${s.assessor?'<span class="tag">Assessor</span>':''}${s.pemeriksa?'<span class="tag">Pemeriksa</span>':''}${syncOn()&&!s.hasPin?'<span class="tag">belum ada PIN</span>':''}</div>
-    ${(isAdmin()||!syncOn()||s.hasPin)?'<button class="btn sm" data-edit>Ubah</button>':'<span class="tag">hubungi admin</span>'}${isAdmin()?'<button class="btn sm danger" data-del>Hapus</button>':''}</div>`).join(''):'<div class="empty">Belum ada penandatangan. Tambahkan di atas.</div>';
+    ${(isAdmin()||!syncOn()||s.hasPin)?'<button class="btn sm" data-edit>Ubah</button>':'<span class="tag" title="'+esc('Hubungi admin'+(ADMIN_CONTACT?' ('+ADMIN_CONTACT+')':''))+'">hubungi admin</span>'}${isAdmin()?'<button class="btn sm danger" data-del>Hapus</button>':''}</div>`).join(''):'<div class="empty">Belum ada penandatangan. Tambahkan di atas.</div>';
   $('#r-list').innerHTML=master.rules.length?master.rules.map((r,i)=>`<div class="rule"><span>${esc(r)}</span>${isAdmin()?`<button class="btn sm danger" data-rdel="${i}">Hapus</button>`:''}</div>`).join(''):'<div class="empty">Belum ada aturan.</div>';
   $('#r-add-row').hidden=!isAdmin();$('#backup-card').hidden=!isAdmin();updatePinUI();
 }
@@ -974,7 +985,7 @@ function updatePinUI(){
   if(!editId){$('#m-newpin-lbl').textContent=adm?'PIN (opsional untuk admin)':'Buat PIN (4–12 karakter) *';
     $('#m-pin-hint').textContent=adm?'':'PIN dibutuhkan setiap kali Anda memperbarui tanda tangan ini. Ingat atau catat PIN Anda.'}
   else if(adm){$('#m-newpin-lbl').textContent='Atur / ganti PIN (opsional)';$('#m-pin-hint').textContent='Kosongkan bila PIN tidak diubah.'}
-  else{$('#m-pin-lbl').textContent='PIN tanda tangan ini *';$('#m-newpin-lbl').textContent='PIN baru (opsional)';$('#m-pin-hint').textContent='Kosongkan bila PIN tidak diubah.'}
+  else{$('#m-pin-forgot').textContent='Lupa PIN? Hubungi admin'+(ADMIN_CONTACT?' ('+ADMIN_CONTACT+')':'')+' untuk mengatur ulang.';$('#m-pin-lbl').textContent='PIN tanda tangan ini *';$('#m-newpin-lbl').textContent='PIN baru (opsional)';$('#m-pin-hint').textContent='Kosongkan bila PIN tidak diubah.'}
 }
 $('#m-list').onclick=e=>{
   const row=e.target.closest('.signer'); if(!row)return; const s=signer(row.dataset.id);
