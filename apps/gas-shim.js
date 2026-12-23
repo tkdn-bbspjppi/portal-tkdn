@@ -89,7 +89,14 @@
   if (xhr.status !== 200) return;
   const code = xhr.responseText;
   const names = [...code.matchAll(/^function\s+(\w+)\s*\(/gm)].map(m => m[1]);
-  window.GAS = new Function(...Object.keys(services), code + '\nreturn {' + names.join(',') + '};')(...Object.values(services));
+  // Hari libur tambahan (hari-libur.json) digabungkan ke HOLIDAYS milik Code.gs tanpa mengubah Code.gs
+  let libur = [];
+  try {
+    const hx = new XMLHttpRequest(); hx.open('GET', new URL('hari-libur.json', base), false); hx.send();
+    if (hx.status === 200) libur = JSON.parse(hx.responseText).map(x => String(x.tanggal));
+  } catch (e) {}
+  const tambah = '\ntry{__LIBUR.forEach(function(d){if(HOLIDAYS.indexOf(d)<0)HOLIDAYS.push(d)})}catch(e){}';
+  window.GAS = new Function('__LIBUR', ...Object.keys(services), code + tambah + '\nreturn {' + names.join(',') + '};')(libur, ...Object.values(services));
   window.GASSHEETS = {
     ss: () => SpreadsheetApp.getActiveSpreadsheet(),
     exists: () => !!localStorage.getItem(KEY),
