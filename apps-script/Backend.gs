@@ -219,6 +219,13 @@ function pull_(user, since) {
 }
 
 function push_(user, ops) {
+  const kabar = [];
+  const hasil = pushInti_(user, ops, kabar);
+  try { kabar.forEach(function (k) { kirimKabar_(user, k); }); } catch (e) { console.log('Gagal kirim kabar: ' + e); }
+  return hasil;
+}
+
+function pushInti_(user, ops, kabar) {
   const lock = LockService.getScriptLock();
   lock.waitLock(25000);
   try {
@@ -244,6 +251,7 @@ function push_(user, ops) {
         const q = seqBaru_();
         if (op.d) tulisBaris_(op.s, ada, null, q, op.r);
         else tulisBaris_(op.s, ada, op.v, q, op.r);
+        if (!op.d && op.v) { try { catatKabar_(kabar, op, lama); } catch (e) {} }
         if (ada) { ada.seq = q; ada.del = !!op.d; ada.v = op.d ? null : op.v; }
         else baris.push({ rid: op.r, seq: q, del: !!op.d, v: op.d ? null : op.v });
         hasil.push({ r: op.r, ok: true, q: q });
@@ -508,4 +516,206 @@ function ubahBA_(user, req) {
     sh.getRange(row, 9, 1, 2).setValues([[status, cat]]);
     return { ok: true };
   });
+}
+
+/* ---------------- pemberitahuan email: penugasan, jadwal, jeda, dan pengingat SLA ----------------
+ * Pemberitahuan langsung dikirim saat perubahan tersimpan (penugasan, jadwal verlap, mulai jeda).
+ * Pengingat SLA dikirim harian oleh pemicu waktu (jalankan pasangPengingat() sekali dari editor).
+ * Matikan semuanya dengan Script property NOTIF = off.
+ * Aturan SLA dan hari libur di bawah harus SAMA dengan Code.gs monitoring. */
+const PB_SLA = { admin: 2, tunggu: 5, verif: 10 };
+const PB_BATAS_JEDA = 5;   // hari kerja jeda sebelum diingatkan (Script property JEDA_PENGINGAT_HARI mengubahnya)
+const PB_LIBUR = [
+  '2025-01-01', '2025-01-27', '2025-03-29', '2025-12-25', '2025-12-26', '2026-01-01', '2026-01-16', '2026-02-16',
+  '2026-02-17', '2026-03-18', '2026-03-19', '2026-03-20', '2026-03-23', '2026-03-24', '2026-04-03', '2026-05-01',
+  '2026-05-14', '2026-05-15', '2026-05-27', '2026-05-28', '2026-06-01', '2026-06-16', '2026-08-17', '2026-08-25',
+  '2026-12-24', '2026-12-25', '2027-01-01', '2027-01-05', '2027-02-05', '2027-02-06', '2027-03-08', '2027-03-09',
+  '2027-03-10', '2027-03-11', '2027-03-12', '2027-03-15', '2027-03-25', '2027-03-26', '2027-03-28', '2027-05-01',
+  '2027-05-06', '2027-05-17', '2027-05-18', '2027-05-19', '2027-05-20', '2027-06-01', '2027-06-06', '2027-08-15',
+  '2027-08-17', '2027-12-24', '2027-12-25', '2027-12-26'
+];
+
+function tglStr_(v) {
+  if (v instanceof Date) return isNaN(v.getTime()) ? '' : Utilities.formatDate(v, 'Asia/Jakarta', 'yyyy-MM-dd');
+  const s = String(v == null ? '' : v).trim();
+  if (!s || s === '-') return '';
+  let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (m) return m[1] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[3]).slice(-2);
+  m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  if (m) return m[3] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2);
+  return '';
+}
+function tglIndo_(s) { return s ? s.slice(8, 10) + '/' + s.slice(5, 7) + '/' + s.slice(0, 4) : '-'; }
+
+// Hari kerja dari tanggal a sampai sebelum tanggal b (yyyy-MM-dd), tanpa Sabtu, Minggu, dan hari libur.
+function hariKerja_(a, b) {
+  if (!a || !b) return 0;
+  let d = Date.UTC(+a.slice(0, 4), +a.slice(5, 7) - 1, +a.slice(8, 10));
+  const t = Date.UTC(+b.slice(0, 4), +b.slice(5, 7) - 1, +b.slice(8, 10));
+  let c = 0;
+  while (d < t) {
+    const dt = new Date(d), w = dt.getUTCDay();
+    const k = dt.getUTCFullYear() + '-' + ('0' + (dt.getUTCMonth() + 1)).slice(-2) + '-' + ('0' + dt.getUTCDate()).slice(-2);
+    if (w !== 0 && w !== 6 && PB_LIBUR.indexOf(k) < 0) c++;
+    d += 86400000;
+  }
+  return c;
+}
+
+// Sama dengan perhitungan getDataDashboard() di Code.gs monitoring.
+function slaProyek_(v, hariIni) {
+  const tahapan = String(v[11] || '').trim();
+  const tMasuk = tglStr_(v[13]), tAdmin = tglStr_(v[14]), tSertif = tglStr_(v[20]), tPend = tglStr_(v[27]);
+  const jedaAktif = String(v[28]).trim().toUpperCase() === 'TRUE';
+  const isPaused = tahapan.indexOf('Dikembalikan') >= 0 || jedaAktif;
+  const mulai = tAdmin || tMasuk;
+  const real = mulai ? hariKerja_(mulai, tSertif || hariIni) : 0;
+  let perusahaan = parseInt(v[26]) || 0;
+  if (isPaused && tPend) perusahaan += Math.max(hariKerja_(tPend, hariIni), 0);
+  const durasi = Math.max(real - perusahaan, 0);
+  const batas = tahapan === 'Verifikasi Admin' ? PB_SLA.admin : tahapan === 'Perusahaan Kirim Dokumen' ? PB_SLA.tunggu : PB_SLA.verif;
+  const up = tahapan.toUpperCase();
+  let sla;
+  if (tahapan === 'Sertifikat Terbit') sla = 'SELESAI';
+  else if (up.indexOf('DITOLAK') >= 0 || up.indexOf('TOLAK') >= 0) sla = 'DITOLAK';
+  else if (isPaused) sla = 'PAUSED';
+  else sla = durasi > batas ? 'OVERDUE' : (durasi >= batas - 1 ? 'WARNING' : 'AMAN');
+  return { sla: sla, durasi: durasi, batas: batas, tahapan: tahapan, jedaAktif: jedaAktif, sejak: tPend,
+    jedaHari: jedaAktif && tPend ? hariKerja_(tPend, hariIni) : 0 };
+}
+
+function orang_(nama) {
+  nama = String(nama || '').trim();
+  if (!nama) return null;
+  const r = bacaTab_('Pengguna').find(function (x) { return !x.del && x.v && x.v[6] !== false && String(x.v[1]).trim() === nama; });
+  return r ? { email: String(r.v[0]), hp: r.v[5], nama: nama } : null;
+}
+function kabarKe_(orang, subjek, isi, ringkas) {
+  if (!orang) return;
+  kirimEmail_(orang.email, subjek, isi + tautan_());
+  kirimWa_(orang.hp, '[PORTAL TKDN] ' + (ringkas || subjek) + tautan_());
+}
+function jedaAktifMap_() {
+  const peta = {};
+  bacaTab_('RiwayatJeda').forEach(function (r) {
+    if (r.del || !r.v) return;
+    if (String(r.v[11]).trim() === 'AKTIF') peta[String(r.v[0])] = { alasan: String(r.v[4] || ''), dokumen: String(r.v[5] || '') };
+  });
+  return peta;
+}
+
+function catatKabar_(kabar, op, lama) {
+  const v = op.v;
+  if (op.s === 'DataProyek') {
+    [[9, 'Verifikator'], [10, 'QC']].forEach(function (p) {
+      const baru = String(v[p[0]] || '').trim(), lalu = lama ? String(lama[p[0]] || '').trim() : '';
+      if (baru && baru !== lalu) kabar.push({ t: 'tugas', peran: p[1], nama: baru, id: v[0], perusahaan: v[2], produk: v[4], jenis: v[1] });
+    });
+    const on = String(v[28]).trim().toUpperCase() === 'TRUE', dulu = !!lama && String(lama[28]).trim().toUpperCase() === 'TRUE';
+    if (on && !dulu) kabar.push({ t: 'jeda', id: v[0], perusahaan: v[2], verifikator: String(v[9] || '').trim(), sejak: tglStr_(v[27]) });
+  } else if (op.s === 'PortalJob') {
+    let baru = '', lalu = '';
+    try { baru = String(JSON.parse(v[1]).visit || ''); } catch (e) {}
+    try { lalu = lama ? String(JSON.parse(lama[1]).visit || '') : ''; } catch (e) {}
+    if (baru && baru !== lalu) kabar.push({ t: 'jadwal', id: v[0], tanggal: baru });
+  }
+}
+
+function kirimKabar_(pelaku, k) {
+  if (k.t === 'tugas') {
+    if (k.nama === pelaku.nama) return;
+    kabarKe_(orang_(k.nama), 'Penugasan baru: ' + k.perusahaan,
+      'Halo ' + k.nama + ',\n\nAnda ditugaskan sebagai ' + k.peran + ' untuk pekerjaan berikut:\n\n' +
+      'Perusahaan : ' + k.perusahaan + '\nProduk     : ' + k.produk + '\nID Proyek  : ' + k.id + '\nJenis      : ' + k.jenis +
+      '\n\nDitugaskan oleh ' + pelaku.nama + '. Buka portal untuk melihat detail dan tahapan pekerjaan.',
+      'Anda ditugaskan sebagai ' + k.peran + ': ' + k.perusahaan + ' (' + k.id + ')');
+  } else if (k.t === 'jadwal') {
+    const p = bacaTab_('DataProyek').find(function (r) { return !r.del && r.v && String(r.v[0]) === String(k.id); });
+    if (!p) return;
+    const ver = String(p.v[9] || '').trim();
+    if (!ver || ver === pelaku.nama) return;
+    kabarKe_(orang_(ver), 'Jadwal verifikasi lapangan: ' + p.v[2],
+      'Halo ' + ver + ',\n\nVerifikasi lapangan untuk ' + p.v[2] + ' (ID ' + k.id + ') dijadwalkan pada ' + tglIndo_(k.tanggal) + '.',
+      'Jadwal verlap ' + p.v[2] + ': ' + tglIndo_(k.tanggal));
+  } else if (k.t === 'jeda') {
+    const info = jedaAktifMap_()[String(k.id)] || {};
+    beritahuManajer_('Jeda SLA: ' + k.perusahaan,
+      'SLA pekerjaan ' + k.perusahaan + ' (ID ' + k.id + ') dijeda' + (k.verifikator ? ' oleh ' + k.verifikator : '') +
+      (k.sejak ? ' sejak ' + tglIndo_(k.sejak) : '') + ', menunggu dokumen perusahaan lengkap.' +
+      (info.dokumen ? '\nDokumen yang diminta: ' + info.dokumen : '') + (info.alasan ? '\nAlasan: ' + info.alasan : '') +
+      '\n\nPengingat otomatis akan dikirim bila jeda berlangsung lebih lama dari batas.');
+  }
+}
+
+function daftarItem_(judul, items, fmt) {
+  return items.length ? judul + '\n' + items.map(fmt).join('\n') + '\n\n' : '';
+}
+
+function jalankanPengingat_(kering) {
+  const props = PropertiesService.getScriptProperties();
+  if (props.getProperty('NOTIF') === 'off') return 'NOTIF=off: tidak mengirim.';
+  const hariIni = Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyyy-MM-dd');
+  const w = new Date(Date.UTC(+hariIni.slice(0, 4), +hariIni.slice(5, 7) - 1, +hariIni.slice(8, 10))).getUTCDay();
+  if (!kering && (w === 0 || w === 6 || PB_LIBUR.indexOf(hariIni) >= 0)) return 'Hari libur: tidak mengirim.';
+  const batasJeda = Number(props.getProperty('JEDA_PENGINGAT_HARI') || PB_BATAS_JEDA);
+  const jeda = jedaAktifMap_();
+  const per = {}, semua = { telat: [], jeda: [] };
+  bacaTab_('DataProyek').forEach(function (r) {
+    if (r.del || !r.v) return;
+    const s = slaProyek_(r.v, hariIni), nama = String(r.v[9] || '').trim();
+    const dasar = { id: String(r.v[0]), perusahaan: String(r.v[2]), ver: nama || '(belum ada verifikator)', tahap: s.tahapan };
+    const mohon = per[nama] || (per[nama] = { telat: [], jeda: [] });
+    if (s.sla === 'OVERDUE') {
+      const it = Object.assign({ durasi: s.durasi, batas: s.batas }, dasar);
+      semua.telat.push(it); mohon.telat.push(it);
+    }
+    if (s.jedaAktif && s.jedaHari > batasJeda) {
+      const j = jeda[dasar.id] || {};
+      const it = Object.assign({ hari: s.jedaHari, sejak: s.sejak, dokumen: j.dokumen || '' }, dasar);
+      semua.jeda.push(it); mohon.jeda.push(it);
+    }
+  });
+  const fT = function (i) { return '- ' + i.perusahaan + ' (ID ' + i.id + '), tahap ' + i.tahap + ', ' + i.durasi + '/' + i.batas + ' hari kerja'; };
+  const fJ = function (i) { return '- ' + i.perusahaan + ' (ID ' + i.id + '), dijeda ' + i.hari + ' hari kerja sejak ' + tglIndo_(i.sejak) + (i.dokumen ? '. Dokumen diminta: ' + i.dokumen : ''); };
+  const kirim = [];
+  Object.keys(per).forEach(function (nama) {
+    const x = per[nama];
+    if (!nama || (!x.telat.length && !x.jeda.length)) return;
+    const o = orang_(nama);
+    if (!o) return;
+    kirim.push({ o: o, subjek: 'Pengingat: ' + x.telat.length + ' pekerjaan melewati SLA, ' + x.jeda.length + ' jeda lama',
+      isi: 'Halo ' + nama + ',\n\n' + daftarItem_('Pekerjaan yang sudah melewati batas SLA:', x.telat, fT) +
+        daftarItem_('Pekerjaan yang dijeda menunggu dokumen perusahaan lebih dari ' + batasJeda + ' hari kerja:', x.jeda, fJ) +
+        'Mohon ditindaklanjuti. Bila dokumen perusahaan sudah lengkap, lanjutkan SLA di menu Update progres.',
+      ringkas: 'Pengingat: ' + x.telat.length + ' melewati SLA, ' + x.jeda.length + ' jeda lama' });
+  });
+  if (semua.telat.length || semua.jeda.length) {
+    const fTm = function (i) { return fT(i) + ' [' + i.ver + ']'; }, fJm = function (i) { return fJ(i) + ' [' + i.ver + ']'; };
+    bacaTab_('Pengguna').filter(function (r) { return !r.del && r.v && (r.v[2] === true || String(r.v[2]).toLowerCase() === 'true') && r.v[6] !== false; })
+      .forEach(function (r) {
+        kirim.push({ o: { email: String(r.v[0]), hp: r.v[5] }, subjek: 'Ringkasan SLA: ' + semua.telat.length + ' melewati batas, ' + semua.jeda.length + ' jeda lama',
+          isi: 'Ringkasan pekerjaan yang perlu perhatian:\n\n' + daftarItem_('Melewati batas SLA:', semua.telat, fTm) +
+            daftarItem_('Dijeda menunggu dokumen perusahaan lebih dari ' + batasJeda + ' hari kerja:', semua.jeda, fJm),
+          ringkas: 'Ringkasan SLA: ' + semua.telat.length + ' melewati batas, ' + semua.jeda.length + ' jeda lama' });
+      });
+  }
+  kirim.forEach(function (k) {
+    if (kering) console.log('KE ' + k.o.email + ' | ' + k.subjek + '\n' + k.isi);
+    else kabarKe_(k.o, k.subjek, k.isi, k.ringkas);
+  });
+  return (kering ? 'Pratinjau: ' : 'Terkirim: ') + kirim.length + ' pesan; ' + semua.telat.length + ' melewati SLA, ' + semua.jeda.length + ' jeda lama.';
+}
+
+// Dipanggil pemicu harian.
+function kirimPengingat() { return jalankanPengingat_(false); }
+// Hanya mencatat isi pesan di log (Executions), tanpa mengirim apa pun.
+function pratinjauPengingat() { return jalankanPengingat_(true); }
+// Jalankan SEKALI dari editor Apps Script untuk memasang pengingat harian pukul 07.00 (zona waktu proyek).
+function pasangPengingat() {
+  hapusPengingat();
+  ScriptApp.newTrigger('kirimPengingat').timeBased().everyDays(1).atHour(7).create();
+  return 'Pengingat harian dipasang (sekitar pukul 07.00).';
+}
+function hapusPengingat() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'kirimPengingat') ScriptApp.deleteTrigger(t); });
 }

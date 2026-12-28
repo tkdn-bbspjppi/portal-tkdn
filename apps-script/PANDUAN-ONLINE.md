@@ -71,3 +71,20 @@ Di mode online, nomor BA diambil oleh `Backend.gs` itu sendiri, lewat login Goog
 - Sheet dari versi sebelumnya otomatis mendapat kolom Status dan Diubah saat nomor berikutnya diambil.
 - Panel pengisian alamat dan kunci di Tim dan data tidak muncul lagi di mode online. Skrip `PenomoranBA.gs` hanya dipakai bila BA dijalankan sendiri tanpa portal (mode lokal atau halaman BA mandiri).
 
+## Pemberitahuan email dan pengingat SLA
+Dikirim dari akun Google pemilik skrip. Kuota akun Gmail biasa sekitar 100 email per hari, jadi pengingat harian dikirim sebagai **satu ringkasan per orang**, bukan satu email per pekerjaan. WhatsApp ikut terkirim bila `FONNTE_TOKEN` diisi dan No HP ada di tab Pengguna. Matikan semuanya dengan Script property `NOTIF` = `off`.
+
+**Langsung saat perubahan tersimpan**
+- **Penugasan:** verifikator atau QC yang baru ditunjuk menerima email berisi perusahaan, produk, ID proyek, dan jenis evaluasi. Tidak dikirim bila nama tidak berubah, dan tidak dikirim ke orang yang menugaskan dirinya sendiri.
+- **Jadwal verifikasi lapangan:** verifikator menerima email saat tanggal verlap diisi atau diubah oleh orang lain.
+- **Jeda SLA dimulai:** semua manajer menerima email berisi perusahaan, verifikator, tanggal mulai jeda, dan dokumen yang diminta.
+
+**Pengingat harian (pemicu waktu)**
+1. Pasang sekali: di editor Apps Script pilih fungsi `pasangPengingat`, klik Run, lalu setujui izin yang diminta. Pengingat berjalan setiap hari sekitar pukul 07.00.
+2. Agar jamnya WIB, buka Project Settings, centang "Show appsscript.json manifest file in editor", lalu pastikan berkas itu berisi `"timeZone": "Asia/Jakarta"`.
+3. Isi pengingat: pekerjaan yang **melewati batas SLA** (status OVERDUE) dan pekerjaan yang **dijeda menunggu dokumen perusahaan lebih dari 5 hari kerja** (bisa diubah dengan Script property `JEDA_PENGINGAT_HARI`). Verifikator menerima daftar pekerjaannya sendiri. Setiap manajer menerima ringkasan semuanya.
+4. Tidak dikirim pada Sabtu, Minggu, dan hari libur. Pekerjaan yang tidak bermasalah tidak masuk email, dan bila tidak ada yang perlu diingatkan tidak ada email yang dikirim.
+5. Coba dulu tanpa mengirim: jalankan `pratinjauPengingat`, lalu lihat isi pesannya di **Executions** (log). Hentikan pengingat dengan menjalankan `hapusPengingat`.
+
+Perhitungan SLA di server mengikuti `Code.gs` monitoring (batas Verifikasi Admin 2 hari kerja, Perusahaan Kirim Dokumen 5, tahap lain 10, jeda tidak dihitung). **Daftar hari libur ada di `Backend.gs` pada `PB_LIBUR`** dan harus disamakan dengan `HOLIDAYS` di `Code.gs`. Tambahkan tahun berikutnya di kedua tempat. Jika aturan SLA di `Code.gs` berubah, ubah juga `PB_SLA` di `Backend.gs`.
+
