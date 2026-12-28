@@ -682,11 +682,8 @@ function getMasterData() {
     }
   }
 
-  const qcEksternal = [
-    "Deni Cahyadi", 
-    "Chaidir Akbar", 
-    "Andreas Kurnia Adi Prabowo"
-  ];
+  // QC eksternal: tambahkan nama di dalam kurung siku bila diperlukan, mis. ["Nama QC"]
+  const qcEksternal = [];
   qcs = qcs.concat(qcEksternal);
   
   if (sheetMaster) {
