@@ -88,3 +88,6 @@ Dikirim dari akun Google pemilik skrip. Kuota akun Gmail biasa sekitar 100 email
 
 Perhitungan SLA di server mengikuti `Code.gs` monitoring (batas Verifikasi Admin 2 hari kerja, Perusahaan Kirim Dokumen 5, tahap lain 10, jeda tidak dihitung). **Daftar hari libur ada di `Backend.gs` pada `PB_LIBUR`** dan harus disamakan dengan `HOLIDAYS` di `Code.gs`. Tambahkan tahun berikutnya di kedua tempat. Jika aturan SLA di `Code.gs` berubah, ubah juga `PB_SLA` di `Backend.gs`.
 
+## Regulasi (dasar hitung TKDN)
+Admin mengelola daftar regulasi di **Tim dan data > Regulasi**: tambah, ubah, dan hapus. Daftar ini disimpan di tab `DataMaster` (kolom Peraturan) dan menjadi pilihan **Regulasi** pada Monitoring > Input proyek. Mengubah atau menghapus regulasi tidak mengubah proyek yang sudah dibuat. Minimal satu regulasi harus tersisa. Pengguna selain admin tidak melihat panel ini, dan perubahan dari mereka ditolak oleh server.
+
