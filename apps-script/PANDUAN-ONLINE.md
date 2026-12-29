@@ -1,6 +1,6 @@
 # Memasang Portal TKDN online (GitHub Pages + Google Sheet baru)
 
-Data bersama disimpan di **Google Sheet baru** (terpisah dari data lama). Pengguna masuk dengan akun Gmail yang didaftarkan manajer.
+Data bersama disimpan di **Google Sheet baru** (terpisah dari data lama). Pengguna masuk dengan akun Gmail yang didaftarkan admin.
 
 ## 1. Google Sheet dan skrip
 1. Buat Google Sheet kosong, misalnya "Data Portal TKDN".
@@ -16,7 +16,7 @@ Data bersama disimpan di **Google Sheet baru** (terpisah dari data lama). Penggu
 ## 3. Properti skrip
 Apps Script > **Project Settings > Script properties**:
 - `CLIENT_ID` = Client ID tadi.
-- `ADMIN_AWAL` = email Gmail manajer pertama. Hanya dipakai sekali saat daftar pengguna masih kosong.
+- `ADMIN_AWAL` = email Gmail admin pertama. Hanya dipakai sekali saat daftar pengguna masih kosong.
 
 ## 4. Terbitkan
 **Deploy > New deployment > Web app**: Execute as **Me**, Who has access **Anyone**. Setujui izin, lalu salin alamat `/exec` (berawalan `script.google.com`).
@@ -33,22 +33,22 @@ window.TKDN_CONFIG = {
 Commit dan push. Aktifkan GitHub Pages (Settings > Pages > branch `main`, folder root).
 
 ## 6. Pertama kali
-1. Manajer pertama (email `ADMIN_AWAL`) membuka portal dan masuk dengan Google. Tab data di Sheet dibuat otomatis.
-2. Di **Tim dan data**, manajer menambah email verifikator dan QC, lalu mengatur peran.
-3. Pengguna baru cukup membuka portal dan masuk dengan Google. Bila akunnya belum terdaftar, muncul formulir **Ajukan akses** (nama, no. HP, peran yang diminta). Permohonan masuk ke tab `Permohonan` di Sheet dan muncul di **Tim dan data > Permohonan akses** (ada angka penanda pada menu). Manajer memilih **Setujui** atau **Tolak**. Setelah disetujui, pemohon menekan **Periksa lagi** dan langsung masuk dengan peran yang diminta; peran dapat diubah di tabel pengguna.
-4. Akun yang ditolak tidak dapat mengajukan lagi sendiri. Manajer masih dapat menambahkannya manual lewat **Tambah pengguna**.
-5. **Pemberitahuan:** saat ada permohonan baru, semua manajer menerima email (dan WhatsApp bila ada). Pemohon menerima email saat disetujui atau ditolak. Properti skrip opsional: `PORTAL_URL` (tautan portal di pesan), `FONNTE_TOKEN` (token Fonnte untuk WhatsApp, memakai No HP manajer di tab Pengguna), `NOTIF` = `off` untuk mematikan semua pemberitahuan. Saat deploy, Google meminta izin kirim email; setujui. Kuota email Apps Script akun Gmail biasa sekitar 100 per hari.
+1. Admin pertama (email `ADMIN_AWAL`) membuka portal dan masuk dengan Google. Tab data di Sheet dibuat otomatis.
+2. Di **Tim dan data**, admin menambah email verifikator dan QC, lalu mengatur peran.
+3. Pengguna baru cukup membuka portal dan masuk dengan Google. Bila akunnya belum terdaftar, muncul formulir **Ajukan akses** (nama, no. HP, peran yang diminta). Permohonan masuk ke tab `Permohonan` di Sheet dan muncul di **Tim dan data > Permohonan akses** (ada angka penanda pada menu). Admin memilih **Setujui** atau **Tolak**. Setelah disetujui, pemohon menekan **Periksa lagi** dan langsung masuk dengan peran yang diminta; peran dapat diubah di tabel pengguna.
+4. Akun yang ditolak tidak dapat mengajukan lagi sendiri. Admin masih dapat menambahkannya manual lewat **Tambah pengguna**.
+5. **Pemberitahuan:** saat ada permohonan baru, semua admin menerima email (dan WhatsApp bila ada). Pemohon menerima email saat disetujui atau ditolak. Properti skrip opsional: `PORTAL_URL` (tautan portal di pesan), `FONNTE_TOKEN` (token Fonnte untuk WhatsApp, memakai No HP admin di tab Pengguna), `NOTIF` = `off` untuk mematikan semua pemberitahuan. Saat deploy, Google meminta izin kirim email; setujui. Kuota email Apps Script akun Gmail biasa sekitar 100 per hari.
 6. Skrip membatasi 200 permohonan yang menunggu dan hanya satu permohonan per email. Setelah memperbarui `Backend.gs`, deploy ulang sebagai New version.
 
 ## Berkas di Google Drive
-- Di halaman pekerjaan ada panel **Berkas pekerjaan**: verifikator, QC, dan manajer pekerjaan itu dapat mengunggah hasil BA, LHV, atau lembar QC (PDF, Word, Excel, gambar, maks. 15 MB) dan mengunduhnya.
+- Di halaman pekerjaan ada panel **Berkas pekerjaan**: verifikator, QC, dan admin pekerjaan itu dapat mengunggah hasil BA, LHV, atau lembar QC (PDF, Word, Excel, gambar, maks. 15 MB) dan mengunduhnya.
 - Berkas disimpan di folder Drive **Portal TKDN BBSPJPPI/<ID proyek>** milik akun pemilik skrip. Berkas tidak dibagikan lewat tautan; unduhan hanya lewat portal setelah hak akses dicek.
 - Saat Backend.gs diperbarui, pilih **Deploy > Manage deployments > Edit > New version**. Google akan meminta izin Drive tambahan; setujui. Alamat `/exec` tidak berubah.
 - Opsional: properti skrip `DRIVE_FOLDER` berisi ID folder Drive yang ingin dipakai sebagai induk. Bila kosong, folder dibuat otomatis.
 
 ## Cara kerja dan batasan
 - Tiap tab di Sheet berisi kolom `rid, seq, hapus, isi (JSON)` lalu salinan nilai yang terbaca manusia. Jangan mengubah tab ini dengan tangan; ubah lewat portal.
-- Hak akses di server: verifikator dan QC hanya dapat mengubah pekerjaan mereka sendiri; penunjukan verifikator/QC, penghapusan, pengguna, dan data penawaran hanya manajer.
+- Hak akses di server: verifikator dan QC hanya dapat mengubah pekerjaan mereka sendiri; penunjukan verifikator/QC, penghapusan, pengguna, dan data penawaran hanya admin.
 - Perubahan orang lain muncul dalam sekitar 15 detik. Bila dua orang mengubah baris yang sama, perubahan yang terlambat ditolak dan data terbaru dimuat.
 - Perhitungan SLA masih berjalan di peramban (Code.gs). Server memeriksa hak akses, bukan hasil hitungan.
 - Isian BA, LHV, dan QC (draf dokumen) masih tersimpan di peramban pembuatnya; yang dibagikan adalah status dan ringkasannya. Agar dokumen dapat dibuka pengguna lain, unggah berkasnya di panel Berkas pekerjaan.
@@ -58,12 +58,12 @@ Commit dan push. Aktifkan GitHub Pages (Settings > Pages > branch `main`, folder
 ## Penomoran BA otomatis (mode online)
 Di mode online, nomor BA diambil oleh `Backend.gs` itu sendiri, lewat login Google. **Tidak ada kunci API dan tidak perlu skrip penomoran terpisah.**
 
-- Tombol "Ambil Nomor Otomatis" di tahap Berita acara memakai login portal. Hanya Manajer dan Verifikator yang dapat mengambil nomor.
+- Tombol "Ambil Nomor Otomatis" di tahap Berita acara memakai login portal. Hanya Admin dan Verifikator yang dapat mengambil nomor.
 - Format `001/BBSPJPPI/BA-VL/TKDN/XII/2026`. Urutan kembali ke 001 setiap bulan.
 - Setiap nomor dicatat di tab `Log Nomor BA` beserta perusahaan, verifikator, dan akun pengambilnya. Tab dibuat otomatis saat nomor pertama diambil. Nomor yang diambil bersamaan dijaga dengan penguncian.
 - **Melanjutkan nomor dari sistem lama:** di Script properties isi `PERIODE_AWAL` dengan bulan berjalan (format `2026-12`, dua digit bulan) dan `URUT_AWAL` dengan nomor berikutnya (mis. `7` bila 006 sudah terpakai). Bulan sesudahnya otomatis mulai dari 001.
 - Setelah mengganti `Backend.gs`, lakukan Deploy > Manage deployments > Edit > New version > Deploy.
-- **Mengelola nomor (Manajer):** di Tim dan data, panel Penomoran BA otomatis menampilkan nomor per bulan. Manajer dapat:
+- **Mengelola nomor (Admin):** di Tim dan data, panel Penomoran BA otomatis menampilkan nomor per bulan. Admin dapat:
   - mengubah perusahaan atau verifikator pada suatu nomor, misalnya menukar dua nomor yang bergeser (nomornya sendiri tidak berubah);
   - **Batalkan** atau **Aktifkan** satu nomor. Nomor batal tetap tercatat dan tidak dipakai ulang;
   - **Pesan nomor** atas nama orang lain, untuk bulan terpilih (termasuk bulan lalu), dengan nomor berikutnya atau salah satu nomor kosong.
@@ -77,12 +77,12 @@ Dikirim dari akun Google pemilik skrip. Kuota akun Gmail biasa sekitar 100 email
 **Langsung saat perubahan tersimpan**
 - **Penugasan:** verifikator atau QC yang baru ditunjuk menerima email berisi perusahaan, produk, ID proyek, dan jenis evaluasi. Tidak dikirim bila nama tidak berubah, dan tidak dikirim ke orang yang menugaskan dirinya sendiri.
 - **Jadwal verifikasi lapangan:** verifikator menerima email saat tanggal verlap diisi atau diubah oleh orang lain.
-- **Jeda SLA dimulai:** semua manajer menerima email berisi perusahaan, verifikator, tanggal mulai jeda, dan dokumen yang diminta.
+- **Jeda SLA dimulai:** semua admin menerima email berisi perusahaan, verifikator, tanggal mulai jeda, dan dokumen yang diminta.
 
 **Pengingat harian (pemicu waktu)**
 1. Pasang sekali: di editor Apps Script pilih fungsi `pasangPengingat`, klik Run, lalu setujui izin yang diminta. Pengingat berjalan setiap hari sekitar pukul 07.00.
 2. Agar jamnya WIB, buka Project Settings, centang "Show appsscript.json manifest file in editor", lalu pastikan berkas itu berisi `"timeZone": "Asia/Jakarta"`.
-3. Isi pengingat: pekerjaan yang **melewati batas SLA** (status OVERDUE) dan pekerjaan yang **dijeda menunggu dokumen perusahaan lebih dari 5 hari kerja** (bisa diubah dengan Script property `JEDA_PENGINGAT_HARI`). Verifikator menerima daftar pekerjaannya sendiri. Setiap manajer menerima ringkasan semuanya.
+3. Isi pengingat: pekerjaan yang **melewati batas SLA** (status OVERDUE) dan pekerjaan yang **dijeda menunggu dokumen perusahaan lebih dari 5 hari kerja** (bisa diubah dengan Script property `JEDA_PENGINGAT_HARI`). Verifikator menerima daftar pekerjaannya sendiri. Setiap admin menerima ringkasan semuanya.
 4. Tidak dikirim pada Sabtu, Minggu, dan hari libur. Pekerjaan yang tidak bermasalah tidak masuk email, dan bila tidak ada yang perlu diingatkan tidak ada email yang dikirim.
 5. Coba dulu tanpa mengirim: jalankan `pratinjauPengingat`, lalu lihat isi pesannya di **Executions** (log). Hentikan pengingat dengan menjalankan `hapusPengingat`.
 

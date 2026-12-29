@@ -7,12 +7,12 @@
  *
  * Properti skrip (Project Settings > Script properties):
  *   CLIENT_ID  = OAuth Client ID web Anda (xxxx.apps.googleusercontent.com)
- *   ADMIN_AWAL = email Gmail manajer pertama (hanya dipakai saat sheet Pengguna masih kosong)
+ *   ADMIN_AWAL = email Gmail admin pertama (hanya dipakai saat sheet Pengguna masih kosong)
  *
  * Tiap tab data: A=rid, B=seq, C=hapus(1/0), D=isi baris (JSON, sumber kebenaran), E dst=salinan terbaca.
  */
 const TAB = {
-  Pengguna:   { cols: ['Email', 'Nama', 'Manajer', 'Verifikator', 'QC', 'No HP', 'Aktif'] },
+  Pengguna:   { cols: ['Email', 'Nama', 'Admin', 'Verifikator', 'QC', 'No HP', 'Aktif'] },
   DataProyek: { },
   RiwayatJeda: { },
   RiwayatTahapan: { },
@@ -57,7 +57,7 @@ function auth_(token) {
     const awal = String(PropertiesService.getScriptProperties().getProperty('ADMIN_AWAL') || '').toLowerCase();
     const kosong = bacaTab_('Pengguna').filter(r => !r.del).length === 0;
     if (kosong && awal && awal === email) {
-      tulisBaris_('Pengguna', null, [email, 'Manajer', true, false, false, '', true], seqBaru_());
+      tulisBaris_('Pengguna', null, [email, 'Admin', true, false, false, '', true], seqBaru_());
       u = cariUser_(email);
     }
   }
@@ -84,7 +84,7 @@ function emailDari_(token) {
   return email;
 }
 
-/* ---------------- permohonan akun (disetujui manajer) ---------------- */
+/* ---------------- permohonan akun (disetujui admin) ---------------- */
 const MOHON = 'Permohonan';
 const MOHON_KOL = ['Email', 'Nama', 'No HP', 'Peran diminta', 'Waktu', 'Status', 'Diputuskan oleh', 'Waktu putusan'];
 
@@ -110,8 +110,8 @@ function statusMohon_(email) {
 function daftar_(email, req) {
   const st = statusMohon_(email).status;
   if (st === 'TERDAFTAR') throw gagal_('INPUT', 'Akun sudah terdaftar. Muat ulang halaman lalu masuk.');
-  if (st === 'MENUNGGU') throw gagal_('INPUT', 'Permohonan Anda sudah dikirim dan menunggu persetujuan manajer.');
-  if (st === 'DITOLAK') throw gagal_('INPUT', 'Permohonan Anda sebelumnya ditolak. Hubungi manajer.');
+  if (st === 'MENUNGGU') throw gagal_('INPUT', 'Permohonan Anda sudah dikirim dan menunggu persetujuan admin.');
+  if (st === 'DITOLAK') throw gagal_('INPUT', 'Permohonan Anda sebelumnya ditolak. Hubungi admin.');
   const nama = String(req.nama || '').replace(/\s+/g, ' ').trim().slice(0, 80);
   const hp = String(req.hp || '').replace(/[^0-9+]/g, '').slice(0, 20);
   const peran = req.peran === 'QC' ? 'QC' : 'Verifikator';
@@ -120,7 +120,7 @@ function daftar_(email, req) {
   lock.waitLock(20000);
   try {
     const baris = mohonBaris_();
-    if (baris.filter(function (x) { return x.v[5] === 'Menunggu'; }).length >= 200) throw gagal_('INPUT', 'Antrean permohonan penuh. Hubungi manajer.');
+    if (baris.filter(function (x) { return x.v[5] === 'Menunggu'; }).length >= 200) throw gagal_('INPUT', 'Antrean permohonan penuh. Hubungi admin.');
     mohonSheet_().appendRow([email, aman_(nama), "'" + hp, peran, wib_(), 'Menunggu', '', '']);
   } finally { lock.releaseLock(); }
   beritahuManajer_('Permohonan akses baru', nama + ' (' + email + ', ' + peran + (hp ? ', HP ' + hp : '') + ') meminta akses ke portal TKDN. Buka menu Tim dan data > Permohonan akses untuk menyetujui atau menolak.');
@@ -159,7 +159,7 @@ function beritahuManajer_(subjek, isi) {
 }
 
 function daftarMohon_(user) {
-  if (!user.m) throw gagal_('IZIN', 'Hanya manajer.');
+  if (!user.m) throw gagal_('IZIN', 'Hanya admin.');
   const list = mohonBaris_().filter(function (x) { return x.v[5] === 'Menunggu'; }).map(function (x) {
     return { email: String(x.v[0]), nama: String(x.v[1]), hp: String(x.v[2]).replace(/^'/, ''), peran: String(x.v[3]), waktu: String(x.v[4]) };
   });
@@ -167,7 +167,7 @@ function daftarMohon_(user) {
 }
 
 function putuskan_(user, req) {
-  if (!user.m) throw gagal_('IZIN', 'Hanya manajer.');
+  if (!user.m) throw gagal_('IZIN', 'Hanya admin.');
   const email = String(req.email || '').toLowerCase();
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
@@ -184,7 +184,7 @@ function putuskan_(user, req) {
     }
     sh.getRange(r.baris, 6, 1, 3).setValues([[req.setuju ? 'Disetujui' : 'Ditolak', user.email, wib_()]]);
     kirimEmail_(email, req.setuju ? 'Akses portal TKDN disetujui' : 'Permohonan akses portal TKDN ditolak',
-      req.setuju ? 'Permohonan akses Anda disetujui. Silakan buka portal dan masuk dengan akun Google ini.' + tautan_() : 'Permohonan akses Anda tidak disetujui. Hubungi manajer bila ada pertanyaan.');
+      req.setuju ? 'Permohonan akses Anda disetujui. Silakan buka portal dan masuk dengan akun Google ini.' + tautan_() : 'Permohonan akses Anda tidak disetujui. Hubungi admin bila ada pertanyaan.');
   } finally { lock.releaseLock(); }
   return { ok: true };
 }
@@ -202,6 +202,7 @@ function cariUser_(email) {
 function pull_(user, since) {
   const sekarang = Number(PropertiesService.getScriptProperties().getProperty('SEQ') || 0);
   const res = { ok: true, seq: sekarang, me: user, full: since === 0 || since > sekarang, ch: [] };
+  if (user.m) gantiNamaAdmin_(user);
   if (user.m) res.mohon = mohonBaris_().filter(function (x) { return x.v[5] === 'Menunggu'; }).length;
   if (res.full) since = 0;
   if (sekarang === since) return res;
@@ -236,7 +237,7 @@ function pushInti_(user, ops, kabar) {
         op.v = op.v ? dec_(op.v) : null;
         const def = TAB[op.s];
         if (!def) throw new Error('Tab tidak dikenal.');
-        if (def.manajerSaja && !user.m) throw new Error('Hanya manajer.');
+        if (def.manajerSaja && !user.m) throw new Error('Hanya admin.');
         const baris = cache[op.s] || (cache[op.s] = bacaTab_(op.s));
         const ada = baris.find(function (r) { return r.rid === op.r; });
         const lama = ada && !ada.del ? ada.v : null;
@@ -269,15 +270,15 @@ function pushInti_(user, ops, kabar) {
 function izin_(user, op, lama) {
   if (user.m) return '';
   const s = op.s;
-  if (s === 'Pengguna') return 'Hanya manajer yang boleh mengatur pengguna.';
-  if (s === 'DataMaster') return 'Hanya manajer.';
-  if (op.d) return 'Hanya manajer yang boleh menghapus.';
+  if (s === 'Pengguna') return 'Hanya admin yang boleh mengatur pengguna.';
+  if (s === 'DataMaster') return 'Hanya admin.';
+  if (op.d) return 'Hanya admin yang boleh menghapus.';
   const milik = function (id) { return milik_(user, id); };
   if (s === 'DataProyek') {
-    if (!lama) return 'Hanya manajer yang boleh menambah proyek.';
+    if (!lama) return 'Hanya admin yang boleh menambah proyek.';
     if (!(String(lama[9]).trim() === user.nama || String(lama[10]).trim() === user.nama)) return 'Bukan pekerjaan Anda.';
     if (String(op.v[0]) !== String(lama[0]) || String(op.v[9] || '') !== String(lama[9] || '') || String(op.v[10] || '') !== String(lama[10] || ''))
-      return 'Penunjukan verifikator/QC hanya oleh manajer.';
+      return 'Penunjukan verifikator/QC hanya oleh admin.';
     return '';
   }
   if (s === 'RiwayatJeda' || s === 'RiwayatTahapan' || s === 'PortalJob') {
@@ -399,8 +400,8 @@ function out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).set
 
 /* ---------------- penomoran BA otomatis ---------------- */
 // Format: 001/BBSPJPPI/BA-VL/TKDN/XII/2026. Urutan kembali ke 001 setiap bulan.
-// Mengambil nomor: Manajer dan Verifikator yang sudah login. Tanpa kunci API.
-// Riwayat, pesan nomor, ubah, dan batalkan: hanya Manajer.
+// Mengambil nomor: Admin dan Verifikator yang sudah login. Tanpa kunci API.
+// Riwayat, pesan nomor, ubah, dan batalkan: hanya Admin.
 // Nomor berikutnya = Urut terbesar di bulan itu + 1 (nomor Batal tetap dihitung, tidak dipakai ulang).
 // Melanjutkan nomor lama: isi Script properties PERIODE_AWAL (mis. 2026-12) dan URUT_AWAL (nomor berikutnya).
 const BA_KODE = 'BBSPJPPI/BA-VL/TKDN';
@@ -448,7 +449,7 @@ function dalamKunciBA_(fn) {
   try { return fn(); } finally { try { lock.releaseLock(); } catch (x) {} }
 }
 function nomorBA_(user, req) {
-  if (!user.m && !user.v) throw gagal_('IZIN', 'Hanya Manajer atau Verifikator yang dapat mengambil nomor BA.');
+  if (!user.m && !user.v) throw gagal_('IZIN', 'Hanya Admin atau Verifikator yang dapat mengambil nomor BA.');
   return dalamKunciBA_(function () {
     const sh = logBA_(), p = periodeBA_();
     let maks = awalBA_(p.tahun, p.bulan) - 1;
@@ -457,9 +458,9 @@ function nomorBA_(user, req) {
   });
 }
 
-// Manajer: daftar nomor satu bulan beserta nomor yang kosong (celah).
+// Admin: daftar nomor satu bulan beserta nomor yang kosong (celah).
 function riwayatBA_(user, req) {
-  if (!user.m) throw gagal_('IZIN', 'Hanya Manajer.');
+  if (!user.m) throw gagal_('IZIN', 'Hanya Admin.');
   const p = periodeBA_(), tahun = Number(req.tahun) || p.tahun, bulan = Number(req.bulan) || p.bulan;
   const sh = logBA_(), baris = barisBA_(sh, tahun, bulan);
   let maks = awalBA_(tahun, bulan) - 1;
@@ -478,10 +479,10 @@ function riwayatBA_(user, req) {
   };
 }
 
-// Manajer: ambil nomor atas nama orang lain, dapat mengisi nomor kosong atau bulan sebelumnya.
+// Admin: ambil nomor atas nama orang lain, dapat mengisi nomor kosong atau bulan sebelumnya.
 // req: perusahaan, verifikator, tahun/bulan (opsional), urut (opsional: nomor kosong yang dipilih)
 function pesanBA_(user, req) {
-  if (!user.m) throw gagal_('IZIN', 'Hanya Manajer.');
+  if (!user.m) throw gagal_('IZIN', 'Hanya Admin.');
   return dalamKunciBA_(function () {
     const sh = logBA_(), p = periodeBA_();
     const tahun = Number(req.tahun) || p.tahun, bulan = Number(req.bulan) || p.bulan;
@@ -499,9 +500,9 @@ function pesanBA_(user, req) {
   });
 }
 
-// Manajer: ubah perusahaan, verifikator, atau status (Aktif/Batal) satu nomor. Nomor dan urutnya tidak berubah.
+// Admin: ubah perusahaan, verifikator, atau status (Aktif/Batal) satu nomor. Nomor dan urutnya tidak berubah.
 function ubahBA_(user, req) {
-  if (!user.m) throw gagal_('IZIN', 'Hanya Manajer.');
+  if (!user.m) throw gagal_('IZIN', 'Hanya Admin.');
   return dalamKunciBA_(function () {
     const sh = logBA_(), row = Number(req.row);
     if (!(row >= 2) || row > sh.getLastRow()) throw gagal_('DATA', 'Baris tidak ditemukan. Muat ulang daftar.');
@@ -718,4 +719,24 @@ function pasangPengingat() {
 }
 function hapusPengingat() {
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'kirimPengingat') ScriptApp.deleteTrigger(t); });
+}
+
+// Satu kali: akun admin yang namanya masih "Manajer" diganti menjadi "Admin" (bila nama itu belum dipakai orang lain),
+// dan judul kolom peran di tab Pengguna ikut disesuaikan.
+function gantiNamaAdmin_(user) {
+  if (user.nama !== 'Admin' && user.nama !== 'Manajer') return;
+  try {
+    const sh = tabSheet_('Pengguna');
+    if (String(sh.getRange(1, 7).getValue()) === 'Manajer') sh.getRange(1, 7).setValue('Admin');
+    if (user.nama !== 'Manajer') return;
+    dalamKunciBA_(function () {
+      const baris = bacaTab_('Pengguna').filter(function (x) { return !x.del && x.v; });
+      if (baris.some(function (x) { return String(x.v[1]).trim() === 'Admin'; })) return;
+      const r = baris.find(function (x) { return String(x.v[0]).toLowerCase() === String(user.email).toLowerCase(); });
+      if (!r) return;
+      const v = r.v.slice(); v[1] = 'Admin';
+      tulisBaris_('Pengguna', r, v, seqBaru_());
+      user.nama = 'Admin';
+    });
+  } catch (e) { console.log('Gagal mengganti nama admin: ' + e); }
 }

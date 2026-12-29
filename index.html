@@ -179,7 +179,7 @@ function saveOnline(){
   const i=rows.findIndex(r=>r[0]===j.id);
   if(i<0){sh.appendRow([j.id,json]);rows.push([j.id,json])}
   else if(rows[i][1]!==json){sh.getRange(i+1,2).setValue(json);rows[i][1]=json}});
- /* manajer: bersihkan data alur milik proyek yang sudah dihapus dari DataProyek */
+ /* admin: bersihkan data alur milik proyek yang sudah dihapus dari DataProyek */
  if(meOn().m){const ada=new Set(rowsOf('DataProyek').map(r=>String(r[0])));
   if(ada.has('ID Proyek'))for(let i=rows.length-1;i>=0;i--)if(rows[i][0]!==''&&!ada.has(String(rows[i][0])))sh.deleteRow(i+1)}}
 function hydrate(){
@@ -288,6 +288,7 @@ function slaTag(j){const m=MON[j.id];if(!m)return '';
  return `<span class="tag ${m.sla==='OVERDUE'?'late':m.sla==='WARNING'?'soon':''}">SLA ${m.durasi}/${m.batas} hari kerja</span>`}
 const stageName=j=>j.stage>=DONE?'Selesai di portal':STAGES[j.stage][0];
 function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',3500)}
+const RL=r=>r==='Manajer'?'Admin':r;
 const opt=(v,l,cur)=>`<option value="${esc(v)}" ${v===cur?'selected':''}>${esc(l)}</option>`;
 const actor=()=>ONLINE?person(ui.me):ui.role==='Manajer'?'Admin Contoh':person(ui.me);
 const clash=(j,v,d)=>db.jobs.find(x=>x.id!==j.id&&x.v===v&&x.visit===d&&x.stage<DONE);
@@ -299,8 +300,8 @@ function nav(){
  if(people.length&&!people.some(p=>p.id===ui.me))ui.me=people[0].id;
  $('#nav').innerHTML=`<div class="logos"><img src="apps/assets/logo-kemenperin.png" alt="Kementerian Perindustrian"><img src="apps/assets/logo-bbspjppi.png" alt="BBSPJPPI"></div><div class="brand">Sertifikasi TKDN<small>${ONLINE?'BBSPJPPI, data bersama (Google Sheet)':'BBSPJPPI, prototipe dengan data contoh'}</small></div>`+
  pages.map(([k,l])=>`<button data-go="${k}" ${ui.page===k||(k==='jobs'&&ui.page==='job')?'aria-current="page"':''}>${l}</button>`+(k==='dash'&&ui.page==='dash'?`<div class="sub">${MONTABS.filter(t=>!t[2]||t[2]===ui.role).map(([t,n])=>`<button data-tab="${t}" ${ui.tab===t?'aria-current="true"':''}>${n}</button>`).join('')}</div>`:'')).join('')+
- (ONLINE?`<div class="who"><b>${esc(person(ui.me))}</b><small id="syncst">${esc(TKDNSYNC.status)}</small>${myRoles().length>1?`<label for="role">Peran</label><select id="role">${myRoles().map(r=>opt(r,r,ui.role)).join('')}</select>`:`<small>${myRoles()[0]||''}</small>`}<button class="btn alt sm" data-act="logout">Keluar</button></div>`:
- `<label for="role">Masuk sebagai</label><select id="role">${['Manajer','Verifikator','QC'].map(r=>opt(r,r,ui.role)).join('')}</select>`)+
+ (ONLINE?`<div class="who"><b>${esc(person(ui.me))}</b><small id="syncst">${esc(TKDNSYNC.status)}</small>${myRoles().length>1?`<label for="role">Peran</label><select id="role">${myRoles().map(r=>opt(r,RL(r),ui.role)).join('')}</select>`:`<small>${myRoles()[0]||''}</small>`}<button class="btn alt sm" data-act="logout">Keluar</button></div>`:
+ `<label for="role">Masuk sebagai</label><select id="role">${['Manajer','Verifikator','QC'].map(r=>opt(r,RL(r),ui.role)).join('')}</select>`)+
  (people.length?`<label for="me">Nama</label><select id="me">${people.map(p=>opt(p.id,p.name,ui.me)).join('')}</select>`:'');
  if($('#role'))$('#role').onchange=e=>{ui.role=e.target.value;ui.tab='#tab-dash';render()};
  if($('#me'))$('#me').onchange=e=>{ui.me=e.target.value;render()};
@@ -346,7 +347,7 @@ async function loadNBA(t,b){
  try{const r=await TKDNSYNC.call('riwayatBA',t?{tahun:t,bulan:b}:{});NBA.t=r.tahun;NBA.b=r.bulan;const bx=$('#nba');if(!bx)return;
   const ym=r.tahun+'-'+String(r.bulan).padStart(2,'0'),n3=u=>String(u).padStart(3,'0');
   const rows=r.daftar.map(x=>`<tr><td${x.status==='Batal'?' style="opacity:.55;text-decoration:line-through"':''}><b>${esc(x.no)}</b></td><td><input aria-label="Perusahaan" data-nbr="${x.row}" data-nbn="${esc(x.no)}" data-k="p" value="${esc(x.perusahaan)}"></td><td><input aria-label="Verifikator" data-nbr="${x.row}" data-k="v" value="${esc(x.verifikator)}"></td><td${x.status==='Batal'?' style="opacity:.55"':''}>${esc(x.oleh)}</td><td${x.status==='Batal'?' style="color:var(--brick);font-weight:600"':''}>${esc(x.status)}</td><td style="white-space:nowrap"><button class="btn" data-act="nba-simpan" data-row="${x.row}" data-no="${esc(x.no)}">Simpan</button> <button class="btn" data-act="nba-status" data-row="${x.row}" data-no="${esc(x.no)}" data-st="${x.status==='Batal'?'Aktif':'Batal'}">${x.status==='Batal'?'Aktifkan':'Batalkan'}</button></td></tr>`).join('');
-  bx.innerHTML=`<h2>Penomoran BA otomatis</h2><p>Aktif otomatis lewat login Google, tanpa kunci API. Urutan kembali ke 001 setiap bulan. Hanya Manajer dan Verifikator yang dapat mengambil nomor. Nomor yang dibatalkan tidak dipakai ulang. Catatan lengkap ada di tab "Log Nomor BA" pada Google Sheet.</p>
+  bx.innerHTML=`<h2>Penomoran BA otomatis</h2><p>Aktif otomatis lewat login Google, tanpa kunci API. Urutan kembali ke 001 setiap bulan. Hanya Admin dan Verifikator yang dapat mengambil nomor. Nomor yang dibatalkan tidak dipakai ulang. Catatan lengkap ada di tab "Log Nomor BA" pada Google Sheet.</p>
   <div class="actions"><label>Bulan <input type="month" id="nbm" value="${ym}"></label><button class="btn" data-act="nba-load">Tampilkan</button></div>
   ${r.kosong.length?`<p><b>Nomor kosong bulan ini:</b> ${r.kosong.map(n3).join(', ')}. Dapat diisi lewat Pesan nomor di bawah.</p>`:''}
   ${rows?`<div class="scroll"><table><tr><th>Nomor BA</th><th>Perusahaan</th><th>Verifikator</th><th>Diambil oleh</th><th>Status</th><th></th></tr>${rows}</table></div><p>Mengubah perusahaan atau verifikator tidak mengubah nomor. Dokumen BA yang sudah dibuat perlu diperbaiki sendiri nomornya.</p>`:`<p>Belum ada nomor untuk ${BULAN[r.bulan-1]} ${r.tahun}.</p>`}
@@ -365,8 +366,8 @@ async function putuskan(email,setuju){
  try{await TKDNSYNC.call('putuskan',{email,setuju});toast(setuju?'Akses disetujui. Pengguna dapat masuk.':'Permohonan ditolak.');await TKDNSYNC.refresh();render()}
  catch(e){toast(e.message)}}
 function teamOnline(man){
- return head('Tim dan data','Pengguna harus didaftarkan dengan email Google. Hanya manajer yang dapat mengubah daftar ini.')+
- `<div class="panel"><div class="scroll"><table><tr><th>Email</th><th>Nama</th><th>Manajer</th><th>Verifikator</th><th>QC</th></tr>${db.staff.map(s=>`<tr><td>${esc(s.id)}</td><td><input aria-label="Nama" data-staff="${esc(s.id)}" data-k="name" value="${esc(s.name)}" ${man?'':'disabled'}></td>${['m','v','q'].map(k=>`<td><input type="checkbox" aria-label="${k}" data-staff="${esc(s.id)}" data-k="${k}" ${s[k]?'checked':''} ${man?'':'disabled'}></td>`).join('')}</tr>`).join('')}</table></div></div>
+ return head('Tim dan data','Pengguna harus didaftarkan dengan email Google. Hanya admin yang dapat mengubah daftar ini.')+
+ `<div class="panel"><div class="scroll"><table><tr><th>Email</th><th>Nama</th><th>Admin</th><th>Verifikator</th><th>QC</th></tr>${db.staff.map(s=>`<tr><td>${esc(s.id)}</td><td><input aria-label="Nama" data-staff="${esc(s.id)}" data-k="name" value="${esc(s.name)}" ${man?'':'disabled'}></td>${['m','v','q'].map(k=>`<td><input type="checkbox" aria-label="${k}" data-staff="${esc(s.id)}" data-k="${k}" ${s[k]?'checked':''} ${man?'':'disabled'}></td>`).join('')}</tr>`).join('')}</table></div></div>
  ${man?`<div class="panel" id="mohon"><h2>Permohonan akses</h2><p>Memuat...</p></div><form class="panel" id="newstaff"><h2>Tambah pengguna</h2><div class="grid"><label>Email Google<input name="email" type="email" required></label><label>Nama lengkap<input name="name" required></label></div><div class="actions"><button class="btn">Tambah sebagai verifikator</button></div><p>Peran dapat diubah di tabel setelah ditambahkan.</p></form>
  <div class="panel" id="nba"><h2>Penomoran BA otomatis</h2><p>Memuat...</p></div>`:''}
  <div class="panel"><h2>Data bersama</h2><p>Data pekerjaan dan monitoring tersimpan di Google Sheet dan terlihat oleh semua pengguna. Isian BA, LHV, dan QC di layar pembuatnya masih tersimpan di peramban masing-masing.</p></div>`}
@@ -464,7 +465,7 @@ function jobPage(){
  const j=job(), i=ui.sel, [name,role]=STAGES[i], held=lock(j);
  const can=!held&&role===ui.role&&mine(j)&&i<=j.stage&&j.stage<DONE;
  let why=held;
- if(!why&&!can){if(j.stage>=DONE)why='Tahapan portal sudah selesai. Kirim P4DN dan sertifikat dicatat di Monitoring.';else if(i>j.stage)why=`Tahap ini terbuka setelah "${STAGES[j.stage][0]}" selesai.`;else why=`Diisi oleh ${role}${role==='Verifikator'?' ('+esc(person(j.v))+')':role==='QC'?' ('+esc(person(j.q))+')':''}. Ganti pilihan "Masuk sebagai" untuk mencoba.`}
+ if(!why&&!can){if(j.stage>=DONE)why='Tahapan portal sudah selesai. Kirim P4DN dan sertifikat dicatat di Monitoring.';else if(i>j.stage)why=`Tahap ini terbuka setelah "${STAGES[j.stage][0]}" selesai.`;else why=`Diisi oleh ${RL(role)}${role==='Verifikator'?' ('+esc(person(j.v))+')':role==='QC'?' ('+esc(person(j.q))+')':''}. Ganti pilihan "Masuk sebagai" untuk mencoba.`}
  const hasDoc=[3,4].includes(i)&&j.stage>i;
  const detail=!j.address&&(ui.role==='Manajer'||j.v===ui.me)?`<div class="panel"><h2>Lengkapi alamat pabrik</h2><p>Data perusahaan, produk, dan jenis evaluasi sudah diambil dari Monitoring (Input proyek). Alamat pabrik dibutuhkan untuk agenda, BA, dan LHV.</p><form id="detail" class="form">${inp('Alamat pabrik','address','','text','required')}${inp('ID berkas (kosongkan jika sama dengan ID proyek)','idBerkas',j.idBerkas&&j.idBerkas!==j.id?j.idBerkas:'')}<div class="wide"><button class="btn">Simpan alamat</button></div></form></div>`:'';
  return head(esc(j.company),`${esc(j.id)}, ID berkas ${esc(j.idBerkas)}, ${SCHEMES[j.scheme][0]}, ${esc(j.product)}. Status monitoring: ${esc(MON[j.id]?.tahapan||'-')}`,`<div>${slaTag(j)}</div>`)+
@@ -479,7 +480,7 @@ function jobPage(){
  ${filesPanel(j)}
  <div class="panel"><h2>Riwayat</h2>${j.log.length?`<table>${j.log.slice().reverse().map(l=>`<tr><td>${esc(l.at)}</td><td>${esc(l.by)}</td><td>${esc(l.what)}</td></tr>`).join('')}</table>`:'<p>Belum ada perubahan sejak data contoh dibuat.</p>'}</div>`;
 }
-const log=(j,what)=>j.log.push({at:new Date().toLocaleString('id-ID'),by:ui.role==='Manajer'?'Manajer':person(ui.me),what});
+const log=(j,what)=>j.log.push({at:new Date().toLocaleString('id-ID'),by:ui.role==='Manajer'?'Admin':person(ui.me),what});
 
 function submitStage(f){
  const j=job(), i=ui.sel, d=Object.fromEntries(new FormData(f));
@@ -513,7 +514,7 @@ function showDoc(){
 
 /* ---------- render dan peristiwa ---------- */
 const fileWarning=location.protocol==='file:'?'<div class="note bad"><b>Portal dibuka sebagai file, sehingga LHV tidak bisa dimuat.</b> Tutup tab ini, lalu klik dua kali Jalankan-Portal.bat di folder portal.</div>':'';
-function render(){if(ONLINE&&!rowsOf('DataProyek').length){nav();$('#main').innerHTML=head('Belum ada data','Data belum disiapkan.')+'<div class="note">Manajer perlu masuk lebih dulu untuk menyiapkan data. Halaman ini akan terisi sendiri.</div>';return}tertunda=false;sync();if(ui.page==='job'&&!job())ui.page='jobs';nav();$('#main').className=ui.page==='dash'?'wide':'';if(ONLINE&&ui.page==='team'){setTimeout(loadMohon,0);setTimeout(()=>loadNBA(NBA.t,NBA.b),0)}$('#main').innerHTML=!hasMon?(fileWarning||'<div class="note bad">apps/monitoring/Code.gs tidak bisa dimuat. Pastikan seluruh folder diekstrak dan dijalankan lewat Jalankan-Portal.bat.</div>'):{dash,jobs:jobsPage,load:loadPage,team:teamPage,job:jobPage}[ui.page]()}
+function render(){if(ONLINE&&!rowsOf('DataProyek').length){nav();$('#main').innerHTML=head('Belum ada data','Data belum disiapkan.')+'<div class="note">Admin perlu masuk lebih dulu untuk menyiapkan data. Halaman ini akan terisi sendiri.</div>';return}tertunda=false;sync();if(ui.page==='job'&&!job())ui.page='jobs';nav();$('#main').className=ui.page==='dash'?'wide':'';if(ONLINE&&ui.page==='team'){setTimeout(loadMohon,0);setTimeout(()=>loadNBA(NBA.t,NBA.b),0)}$('#main').innerHTML=!hasMon?(fileWarning||'<div class="note bad">apps/monitoring/Code.gs tidak bisa dimuat. Pastikan seluruh folder diekstrak dan dijalankan lewat Jalankan-Portal.bat.</div>'):{dash,jobs:jobsPage,load:loadPage,team:teamPage,job:jobPage}[ui.page]()}
 function openJob(id){ui.page='job';ui.job=id;ui.sel=Math.min(job().stage,DONE-1);render();scrollTo(0,0)}
 document.addEventListener('click',e=>{
  const t=e.target.closest('[data-go],[data-job],[data-stage],[data-act],[data-tab]');if(!t)return;
@@ -571,7 +572,7 @@ document.addEventListener('change',e=>{const s=e.target.dataset.staff;if(!s)retu
  if(k==='name'){const n=e.target.value.trim(),old=p.name;
   if(!n||db.staff.some(x=>x!==p&&x.name===n)){e.target.value=old;return toast('Nama wajib diisi dan tidak boleh sama.')}
   db.jobs.forEach(j=>{if(j.v===s)setCell(j.id,10,n);if(j.q===s)setCell(j.id,11,n)});p.name=n}
- else{if(k==='m'&&!e.target.checked&&ONLINE&&s===ui.me){e.target.checked=true;return toast('Peran manajer akun sendiri tidak bisa dicabut.')}
+ else{if(k==='m'&&!e.target.checked&&ONLINE&&s===ui.me){e.target.checked=true;return toast('Peran admin akun sendiri tidak bisa dicabut.')}
   if(k!=='m'&&!e.target.checked&&active().some(j=>j[k]===s)){e.target.checked=true;return toast('Masih ada pekerjaan aktif untuk peran ini.')}p[k]=e.target.checked}save();if(ONLINE)pengguna(p);else pushUsers()});
 /* ---------- mulai ---------- */
 let tertunda=false;
