@@ -353,14 +353,15 @@ function impPanel(){
  const L=window.TKDNIMPOR;let h;
  if(IMP.busy)h=`<p><b>${esc(IMP.msg||'Memproses...')}</b></p><p class="note">Jangan tutup halaman ini sampai selesai.</p>`;
  else if(IMP.hasil){const x=IMP.hasil,T=L.TAB;
-  h=`<div class="note"><b>Impor selesai.</b> ${Object.keys(T).map(n=>`${esc(T[n].label)}: ${x[n]||0}`).join(', ')}, peraturan baru: ${x.regulasi||0}.</div>${IMP.sisa?`<div class="note bad">Masih ada ${IMP.sisa} baris yang belum tersimpan ke Google Sheet. Biarkan portal terbuka beberapa saat atau muat ulang untuk mengulang.</div>`:''}<p><button class="btn" data-act="imp-selesai">Tutup</button></p>`}
+  h=`<div class="note"><b>Impor selesai.</b> ${Object.keys(T).map(n=>`${esc(T[n].label)}: ${x[n]||0}`).join(', ')}, peraturan baru: ${x.regulasi||0}${x.nilai?`, nilai akhir diperbaiki ke persen: ${x.nilai}`:''}.</div>${IMP.sisa?`<div class="note bad">Masih ada ${IMP.sisa} baris yang belum tersimpan ke Google Sheet. Biarkan portal terbuka beberapa saat atau muat ulang untuk mengulang.</div>`:''}<p><button class="btn" data-act="imp-selesai">Tutup</button></p>`}
  else if(IMP.plan){const p=IMP.plan,T=L.TAB,bc=L.namaBelumCocok(p,namaTerdaftar());
   const baris=Object.keys(T).map(n=>{const t=p.tab[n];return `<tr><td>${esc(T[n].label)}</td><td>${t.total}</td><td><b>${t.baru.length}</b></td><td>${t.lewati}</td><td>${t.buruk.length}</td></tr>`}).join('');
   const masalah=Object.keys(T).flatMap(n=>p.tab[n].buruk.slice(0,6).map(b=>`${T[n].label}, baris ${b.baris}: ${b.alasan}`));
   const peta=(k,ls)=>ls.length?`<h3>${k==='verif'?'Verifikator':'QC'} yang belum terdaftar di portal</h3><p>Pilih akun terdaftar bila orangnya sama. Bila dibiarkan, namanya tetap tertulis seperti data lama dan pekerjaannya tidak muncul di akun siapa pun.</p><div class="scroll"><table><tr><th>Nama di data lama</th><th>Proyek</th><th>Petakan ke</th></tr>${ls.slice(0,60).map(x=>`<tr><td>${esc(x.nama)}</td><td>${x.jumlah}</td><td><select data-impmap="${k}" data-nama="${esc(x.nama)}"><option value="">Biarkan seperti data lama</option>${namaTerdaftar().map(n=>`<option value="${esc(n)}"${(IMP.peta[k]||{})[x.nama]===n?' selected':''}>${esc(n)}</option>`).join('')}</select></td></tr>`).join('')}</table></div>${ls.length>60?`<p class="note">${ls.length-60} nama lain tidak ditampilkan dan dibiarkan.</p>`:''}`:'';
-  const total=Object.keys(T).reduce((a,n)=>a+p.tab[n].baru.length,0)+p.regulasi.length;
+  const total=Object.keys(T).reduce((a,n)=>a+p.tab[n].baru.length,0)+p.regulasi.length+(p.perbaikiNilai||0);
   h=`<p>Berkas: <b>${esc(IMP.file)}</b></p><div class="scroll"><table><tr><th>Data</th><th>Baris di berkas</th><th>Akan diimpor</th><th>Sudah ada (dilewati)</th><th>Bermasalah</th></tr>${baris}</table></div>
   <p>Peraturan acuan baru yang ditambahkan ke daftar regulasi: <b>${p.regulasi.length}</b>.</p>
+  ${p.perbaikiNilai?`<p>Nilai akhir yang masih berbentuk desimal (mis. 0,8022) diubah menjadi persen (80,22%) pada <b>${p.perbaikiNilai}</b> proyek yang sudah ada.</p>`:''}
   ${p.abaikan.length?`<p class="note">Tidak diimpor dengan sengaja: ${p.abaikan.map(x=>esc(x.tab)+' ('+x.baris+' baris)').join(', ')}. Tab DataUser berisi kata sandi, pengguna baru mendaftar lewat akun Google.</p>`:''}
   ${p.catatan.map(c=>`<p class="note">${esc(c)}</p>`).join('')}
   ${masalah.length?`<div class="note bad"><b>Baris bermasalah (tidak diimpor):</b><br>${masalah.slice(0,12).map(esc).join('<br>')}</div>`:''}

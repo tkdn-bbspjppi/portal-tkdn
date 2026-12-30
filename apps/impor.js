@@ -46,6 +46,10 @@
     return undefined;
   }
 
+  /* Nilai_Akhir di Excel/Sheets lama berformat persen (0,8022 tampil 80,22%). Monitoring menyimpan nilai baru sebagai teks "80,22%". */
+  const adaDesimalPersen = v => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 1;
+  const persen = v => (Math.round(v * 10000) / 100).toFixed(2).replace('.', ',') + '%';
+
   function bersih(v) {
     if (v == null) return '';
     if (typeof v === 'string') return v.replace(/\u0000/g, '').trim();
@@ -108,6 +112,7 @@
           else sel[k] = d;
         });
         if (rusak) { t.buruk.push({ baris, alasan: rusak }); return; }
+        if (n === 'DataProyek' && adaDesimalPersen(sel[22])) sel[22] = persen(sel[22]);
         const kk = kunci[n](sel);
         if (ada[n].has(kk) || lihat.has(kk)) { t.lewati++; return; }
         lihat.add(kk);
@@ -119,6 +124,8 @@
         }
       });
     });
+
+    hasil.perbaikiNilai = ctx.rowsOf('DataProyek').filter(r => adaDesimalPersen(r[22])).length;
 
     const dm = tabs.DataMaster;
     if (dm && dm.length > 1) {
@@ -150,6 +157,15 @@
   /* tulis ke sheet portal; api: { sheet(nama, buat) -> sheet shim, } */
   function terapkan(plan, peta, api) {
     const ringkas = {};
+    ringkas.nilai = 0;
+    if (plan.perbaikiNilai > 0) {
+      const sh = api.sheet('DataProyek', false);
+      const semua = sh ? sh.getDataRange().getValues() : [];
+      if (semua.length > 1) {
+        ringkas.nilai = semua.slice(1).filter(x => adaDesimalPersen(x[22])).length;
+        sh.getRange(2, 23, semua.length - 1, 1).setValues(semua.slice(1).map(x => [adaDesimalPersen(x[22]) ? persen(x[22]) : x[22]]));
+      }
+    }
     const petaNama = (m, n) => { const t = String(n || '').trim(); return (m && m[t]) || cocokOtomatis(t, api.staff) || n; };
     Object.keys(TAB).forEach(n => {
       const t = plan.tab[n];
