@@ -257,7 +257,7 @@ function pull_(user, since) {
       if (r.del && since === 0) return;
       let v = r.v;
       if (s === 'Pengguna' && !user.m) { v = v.slice(); v[5] = ''; }
-      res.ch.push({ s: s, r: r.rid, d: r.del ? 1 : 0, v: r.del ? null : v, q: r.seq });
+      res.ch.push({ s: s, r: r.rid, d: r.del ? 1 : 0, v: r.del ? null : enc_(v), q: r.seq }); // tanggal dikirim sebagai {$d}, bukan teks ISO
     });
   });
   return res;
@@ -306,7 +306,7 @@ function pushInti_(user, ops, kabar) {
         if (ada && ada.seq > (Number(op.b) || 0)) {
           if (!op.d && lama && JSON.stringify(lama) === JSON.stringify(op.v)) { hasil.push({ r: op.r, ok: true, q: ada.seq }); return; }
           if (op.d && ada.del) { hasil.push({ r: op.r, ok: true, q: ada.seq }); return; }
-          hasil.push({ r: op.r, s: op.s, ok: false, why: 'Sudah diubah pengguna lain.', cur: ada.del ? { d: 1 } : { d: 0, v: ada.v, q: ada.seq } });
+          hasil.push({ r: op.r, s: op.s, ok: false, why: 'Sudah diubah pengguna lain.', cur: ada.del ? { d: 1 } : { d: 0, v: enc_(ada.v), q: ada.seq } });
           return;
         }
         const alasan = izin_(user, op, lama);
@@ -315,7 +315,7 @@ function pushInti_(user, ops, kabar) {
         const q = ++qTerakhir;
         if (op.d) tulisBaris_(op.s, ada, null, q, op.r);
         else tulisBaris_(op.s, ada, op.v, q, op.r);
-        if (!op.d && op.v) { try { catatKabar_(kabar, op, lama); } catch (e) {} }
+        if (!op.d && op.v && !(user.m && op.n)) { try { catatKabar_(kabar, op, lama); } catch (e) {} } // op.n: impor massal oleh admin, tanpa email
         if (ada) { ada.seq = q; ada.del = !!op.d; ada.v = op.d ? null : op.v; }
         else baris.push({ rid: op.r, seq: q, del: !!op.d, v: op.d ? null : op.v });
         hasil.push({ r: op.r, ok: true, q: q });

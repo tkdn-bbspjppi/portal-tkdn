@@ -114,6 +114,7 @@ input:not([type=checkbox]),select{min-height:36px}
 <script src="apps/config.js"></script>
 <script src="apps/gas-shim.js"></script>
 <script src="apps/sync.js"></script>
+<script src="apps/impor.js"></script>
 <script>
 const KEY='tkdn-portal-v3', MAXLOAD=4;
 const STAGES=[
@@ -180,7 +181,7 @@ function saveOnline(){
  db.jobs.forEach(j=>{if(!canEdit(j))return;
   const o={...j};DERIVED.forEach(k=>delete o[k]);const json=JSON.stringify(o);
   const i=rows.findIndex(r=>r[0]===j.id);
-  if(i<0){sh.appendRow([j.id,json]);rows.push([j.id,json])}
+  if(i<0){if(j.stage>=DONE||MON[j.id]?.sla==='DITOLAK')return;sh.appendRow([j.id,json]);rows.push([j.id,json])}
   else if(rows[i][1]!==json){sh.getRange(i+1,2).setValue(json);rows[i][1]=json}});
  /* admin: bersihkan data alur milik proyek yang sudah dihapus dari DataProyek */
  if(meOn().m){const ada=new Set(rowsOf('DataProyek').map(r=>String(r[0])));
@@ -233,10 +234,13 @@ function init(fresh){
 function staffId(name){
  if(!name||name==='-')return '';
  let p=db.staff.find(x=>x.name===name);
- if(!p){p={id:'s'+Date.now()+db.staff.length,name,v:false,q:false};db.staff.push(p)}
+ if(!p){p={id:ONLINE?'x:'+name:'s'+Date.now()+db.staff.length,name,v:false,q:false,ext:ONLINE};db.staff.push(p)}
  return p.id;
 }
 /* DataProyek adalah acuan untuk identitas pekerjaan, tim, status, dan SLA */
+/* pekerjaan yang baru dikenali portal (mis. hasil impor) mulai dari tahap yang sesuai status monitoringnya */
+function stageAwal(r){const t=r.tahapan,ada=x=>x&&x!=='-';
+ if(t==='Verifikasi Lapangan')return ada(r.qcName)?3:2;if(t==='Pembuatan LHV')return 6;if(t==='Review QC')return 7;return 0}
 function sync(){
  if(!hasMon)return;
  if(ONLINE){if(!rowsOf('DataProyek').length)return;buildStaff();hydrate()}
@@ -244,7 +248,7 @@ function sync(){
  db.jobs=rows.map(r=>{
   let j=db.jobs.find(x=>x.id===r.id);
   if(!j){const scheme=r.jenis==='BMP'?'bmp':r.jenis==='TKDN Jasa Industri'?'jasa':r.jenis==='TKDN Gabungan Barang dan Jasa'?'gabungan':'sendiri';
-   j={id:r.id,address:'',scheme,idBerkas:r.id,stage:0,log:[],agenda:[],attend:[],out:{}}}
+   j={id:r.id,address:'',scheme,idBerkas:r.id,stage:stageAwal(r),log:[],agenda:[],attend:[],out:{}}}
   const v=staffId(r.verifikator),q=staffId(r.qcName);
   if(v){const p=db.staff.find(x=>x.id===v);if(!p.v&&!p.q)p.v=true}
   if(q)db.staff.find(x=>x.id===q).q=true;
@@ -299,7 +303,7 @@ const clash=(j,v,d)=>db.jobs.find(x=>x.id!==j.id&&x.v===v&&x.visit===d&&x.stage<
 /* ---------- navigasi ---------- */
 function nav(){
  const pages=[['dash','Monitoring'],['jobs','Pekerjaan'],['load','Kalender verlap'],['team','Tim dan data'+(ONLINE&&ui.role==='Manajer'&&TKDNSYNC.mohon?` <span class="badge">${TKDNSYNC.mohon}</span>`:'')]];
- const people=ONLINE?[]:ui.role==='Verifikator'?db.staff.filter(s=>s.v):ui.role==='QC'?db.staff.filter(s=>s.q):[];
+ const people=ONLINE?[]:ui.role==='Verifikator'?db.staff.filter(s=>s.v&&!s.ext):ui.role==='QC'?db.staff.filter(s=>s.q&&!s.ext):[];
  if(people.length&&!people.some(p=>p.id===ui.me))ui.me=people[0].id;
  $('#nav').innerHTML=`<div class="logos"><img src="apps/assets/logo-kemenperin.png" alt="Kementerian Perindustrian"><img src="apps/assets/logo-bbspjppi.png" alt="BBSPJPPI"></div><div class="brand">Sertifikasi TKDN<small>${ONLINE?'BBSPJPPI, data bersama (Google Sheet)':'BBSPJPPI, prototipe dengan data contoh'}</small></div>`+
  pages.map(([k,l])=>`<button data-go="${k}" ${ui.page===k||(k==='jobs'&&ui.page==='job')?'aria-current="page"':''}>${l}</button>`+(k==='dash'&&ui.page==='dash'?`<div class="sub">${MONTABS.filter(t=>!t[2]||t[2]===ui.role).map(([t,n])=>`<button data-tab="${t}" ${ui.tab===t?'aria-current="true"':''}>${n}</button>`).join('')}</div>`:'')).join('')+
@@ -318,15 +322,16 @@ function dash(){
  setSession();
  return '<iframe id="mon" title="Sistem Monitoring TKDN" src="apps/monitoring/host.html"></iframe>';
 }
+const arsipJob=j=>j.stage>=DONE||MON[j.id]?.sla==='DITOLAK';
 function jobsPage(){
- const list=db.jobs.filter(mine);
- return head('Pekerjaan','Klik satu pekerjaan untuk membuka tahapannya.')+`<div class="panel"><h2>Menunggu tindakan Anda</h2>${jobTable(list.filter(myTurn))}</div><div class="panel"><h2>Semua pekerjaan</h2>${jobTable(list)}</div>${ui.role==='Manajer'?'<p class="note">Pekerjaan baru ditambahkan lewat Monitoring, menu Input proyek. Datanya otomatis tampil di sini.</p>':''}`;
+ const list=db.jobs.filter(mine),n=list.filter(arsipJob).length,tampil=ui.arsip?list:list.filter(j=>!arsipJob(j));
+ return head('Pekerjaan','Klik satu pekerjaan untuk membuka tahapannya.')+`<div class="panel"><h2>Menunggu tindakan Anda</h2>${jobTable(list.filter(myTurn))}</div><div class="panel"><h2>${ui.arsip?'Semua pekerjaan':'Pekerjaan berjalan'}</h2>${n?`<p><button class="btn alt" data-act="arsip">${ui.arsip?'Sembunyikan':'Tampilkan'} pekerjaan selesai dan ditolak (${n})</button></p>`:''}${jobTable(tampil)}</div>${ui.role==='Manajer'?'<p class="note">Pekerjaan baru ditambahkan lewat Monitoring, menu Input proyek. Datanya otomatis tampil di sini.</p>':''}`;
 }
 function loadPage(){
  const days=[];let d=date(today());d.setDate(d.getDate()-((d.getDay()+6)%7));
  for(let i=0;i<21;i++){days.push(new Date(d));d.setDate(d.getDate()+1)}
  return head('Kalender verlap','Kunjungan lapangan selama tiga minggu. Merah berarti jadwal bentrok. Abu-abu akhir pekan, merah muda tanggal merah (arahkan kursor untuk nama hari liburnya).')+
- `<div class="panel scroll"><table class="cal"><tr><th>Verifikator</th>${days.map(x=>`<th class="${holi(x)?'hol':isWork(x)?'':'we'}"${holi(x)?` title="${esc(holiName(x))}"`:''}>${x.getDate()}<br>${x.toLocaleDateString('id-ID',{month:'short'})}</th>`).join('')}</tr>${db.staff.filter(s=>s.v).map(s=>`<tr><td>${esc(s.name)}</td>${days.map(x=>{const hit=db.jobs.filter(j=>j.v===s.id&&j.visit===iso(x));return hit.length?`<td class="${hit.length>1?'clash':'busy'}" data-job="${hit[0].id}" title="${esc(hit.map(h=>h.company).join(', '))}">${hit.length}</td>`:`<td class="${holi(x)?'hol':isWork(x)?'':'we'}"${holi(x)?` title="${esc(holiName(x))}"`:''}></td>`}).join('')}</tr>`).join('')}</table></div>`;
+ `<div class="panel scroll"><table class="cal"><tr><th>Verifikator</th>${days.map(x=>`<th class="${holi(x)?'hol':isWork(x)?'':'we'}"${holi(x)?` title="${esc(holiName(x))}"`:''}>${x.getDate()}<br>${x.toLocaleDateString('id-ID',{month:'short'})}</th>`).join('')}</tr>${db.staff.filter(s=>s.v&&!s.ext).map(s=>`<tr><td>${esc(s.name)}</td>${days.map(x=>{const hit=db.jobs.filter(j=>j.v===s.id&&j.visit===iso(x));return hit.length?`<td class="${hit.length>1?'clash':'busy'}" data-job="${hit[0].id}" title="${esc(hit.map(h=>h.company).join(', '))}">${hit.length}</td>`:`<td class="${holi(x)?'hol':isWork(x)?'':'we'}"${holi(x)?` title="${esc(holiName(x))}"`:''}></td>`}).join('')}</tr>`).join('')}</table></div>`;
 }
 const LS=k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}};
 function teamPage(){
@@ -335,12 +340,60 @@ function teamPage(){
  return head('Tim dan data','Ganti nama contoh dengan personel sebenarnya saat uji coba.')+
  `<div class="panel"><table><tr><th>Nama</th><th>Verifikator</th><th>QC</th></tr>${db.staff.map(s=>`<tr><td><input aria-label="Nama" data-staff="${s.id}" data-k="name" value="${esc(s.name)}" ${man?'':'disabled'}></td>${['v','q'].map(k=>`<td><input type="checkbox" aria-label="${k==='v'?'Verifikator':'QC'}" data-staff="${s.id}" data-k="${k}" ${s[k]?'checked':''} ${man?'':'disabled'}></td>`).join('')}</tr>`).join('')}</table>${man?'<div class="actions"><button class="btn alt" data-act="addstaff">Tambah personel</button></div>':''}</div>
  ${man?`<div class="panel"><h2>Penomoran BA otomatis</h2><p>Isi alamat web app Apps Script penomoran dan kuncinya. Tersimpan hanya di peramban ini, tidak masuk ke GitHub. Setelah itu tombol "Ambil Nomor Otomatis" di tahap Berita acara langsung berfungsi.</p><div class="grid"><label>Alamat Apps Script (/exec)<input id="nurl" value="${esc(LS('tkdn_nomor_url'))}" placeholder="https://script.google.com/macros/s/.../exec"></label><label>Kunci API<input id="nkey" type="password" value="${esc(LS('tkdn_nomor_key'))}" autocomplete="off"></label></div><div class="actions"><button class="btn" data-act="savenomor">Simpan</button></div></div>`:''}
- ${man?regPanel():''}
+ ${man?regPanel()+impPanel():''}
  <div class="panel"><h2>Data prototipe</h2><p>Data tersimpan hanya di peramban ini dan belum dibagikan antar pengguna. Unduhan JSON hanya berisi data portal, tidak termasuk isian BA, LHV, dan QC.</p><div class="actions"><button class="btn alt" data-act="export">Unduh data (JSON)</button><button class="btn danger" data-act="reset">Kembalikan data contoh</button></div></div>`;
 }
 
 const regSheet=()=>GASSHEETS.ss().getSheetByName('DataMaster');
 const regRows=()=>{const sh=regSheet();if(!sh||sh.getLastRow()<2)return[];return sh.getRange(2,1,sh.getLastRow()-1,2).getValues().map((v,i)=>({row:i+2,no:v[0],nama:String(v[1]||'').trim()})).filter(x=>x.nama)};
+/* ---------- impor data monitoring lama (Excel) ---------- */
+let IMP={};
+const namaTerdaftar=()=>db.staff.filter(s=>!s.ext).map(s=>s.name);
+function impPanel(){
+ const L=window.TKDNIMPOR;let h;
+ if(IMP.busy)h=`<p><b>${esc(IMP.msg||'Memproses...')}</b></p><p class="note">Jangan tutup halaman ini sampai selesai.</p>`;
+ else if(IMP.hasil){const x=IMP.hasil,T=L.TAB;
+  h=`<div class="note"><b>Impor selesai.</b> ${Object.keys(T).map(n=>`${esc(T[n].label)}: ${x[n]||0}`).join(', ')}, peraturan baru: ${x.regulasi||0}.</div>${IMP.sisa?`<div class="note bad">Masih ada ${IMP.sisa} baris yang belum tersimpan ke Google Sheet. Biarkan portal terbuka beberapa saat atau muat ulang untuk mengulang.</div>`:''}<p><button class="btn" data-act="imp-selesai">Tutup</button></p>`}
+ else if(IMP.plan){const p=IMP.plan,T=L.TAB,bc=L.namaBelumCocok(p,namaTerdaftar());
+  const baris=Object.keys(T).map(n=>{const t=p.tab[n];return `<tr><td>${esc(T[n].label)}</td><td>${t.total}</td><td><b>${t.baru.length}</b></td><td>${t.lewati}</td><td>${t.buruk.length}</td></tr>`}).join('');
+  const masalah=Object.keys(T).flatMap(n=>p.tab[n].buruk.slice(0,6).map(b=>`${T[n].label}, baris ${b.baris}: ${b.alasan}`));
+  const peta=(k,ls)=>ls.length?`<h3>${k==='verif'?'Verifikator':'QC'} yang belum terdaftar di portal</h3><p>Pilih akun terdaftar bila orangnya sama. Bila dibiarkan, namanya tetap tertulis seperti data lama dan pekerjaannya tidak muncul di akun siapa pun.</p><div class="scroll"><table><tr><th>Nama di data lama</th><th>Proyek</th><th>Petakan ke</th></tr>${ls.slice(0,60).map(x=>`<tr><td>${esc(x.nama)}</td><td>${x.jumlah}</td><td><select data-impmap="${k}" data-nama="${esc(x.nama)}"><option value="">Biarkan seperti data lama</option>${namaTerdaftar().map(n=>`<option value="${esc(n)}"${(IMP.peta[k]||{})[x.nama]===n?' selected':''}>${esc(n)}</option>`).join('')}</select></td></tr>`).join('')}</table></div>${ls.length>60?`<p class="note">${ls.length-60} nama lain tidak ditampilkan dan dibiarkan.</p>`:''}`:'';
+  const total=Object.keys(T).reduce((a,n)=>a+p.tab[n].baru.length,0)+p.regulasi.length;
+  h=`<p>Berkas: <b>${esc(IMP.file)}</b></p><div class="scroll"><table><tr><th>Data</th><th>Baris di berkas</th><th>Akan diimpor</th><th>Sudah ada (dilewati)</th><th>Bermasalah</th></tr>${baris}</table></div>
+  <p>Peraturan acuan baru yang ditambahkan ke daftar regulasi: <b>${p.regulasi.length}</b>.</p>
+  ${p.abaikan.length?`<p class="note">Tidak diimpor dengan sengaja: ${p.abaikan.map(x=>esc(x.tab)+' ('+x.baris+' baris)').join(', ')}. Tab DataUser berisi kata sandi, pengguna baru mendaftar lewat akun Google.</p>`:''}
+  ${p.catatan.map(c=>`<p class="note">${esc(c)}</p>`).join('')}
+  ${masalah.length?`<div class="note bad"><b>Baris bermasalah (tidak diimpor):</b><br>${masalah.slice(0,12).map(esc).join('<br>')}</div>`:''}
+  ${peta('verif',bc.verif)}${peta('qc',bc.qc)}
+  <p>${total?`<button class="btn" data-act="imp-jalan">Impor ${total} baris</button> `:'<span class="note">Tidak ada data baru untuk diimpor.</span> '}<button class="btn alt" data-act="imp-batal">Batal</button></p>`}
+ else h=`<p>Salin data dari sistem monitoring yang lama. Di Google Sheets lama pilih <b>File, Download, Microsoft Excel (.xlsx)</b>, lalu pilih berkasnya di sini. Baris yang sudah ada dilewati, jadi aman diulang.</p>
+  <p><input type="file" id="impfile" accept=".xlsx" aria-label="Berkas Excel monitoring lama"></p>${IMP.err?`<div class="note bad">${esc(IMP.err)}</div>`:''}`;
+ return `<div class="panel" id="imp"><h2>Impor data monitoring lama (Excel)</h2>${h}</div>`}
+async function impBaca(f){
+ if(!f)return;IMP={busy:true,msg:'Membaca '+f.name+'...',peta:{verif:{},qc:{}}};render();
+ try{const plan=await TKDNIMPOR.rencana(f,{rowsOf});
+  const peta={verif:{},qc:{}},bc=TKDNIMPOR.namaBelumCocok(plan,namaTerdaftar());
+  IMP={plan,file:f.name,peta};}
+ catch(e){IMP={err:e.message||String(e),peta:{verif:{},qc:{}}}}
+ render()}
+async function impJalan(){
+ const plan=IMP.plan,peta=IMP.peta,file=IMP.file;if(!plan)return;
+ IMP={busy:true,msg:'Menulis data ke portal...'};render();
+ await new Promise(r=>setTimeout(r,40));
+ try{if(ONLINE)TKDNSYNC.sunyi=true;
+  const hasil=TKDNIMPOR.terapkan(plan,peta,{staff:namaTerdaftar(),sheet:(n,buat)=>sheetOf(n)||(buat?GASSHEETS.ss().insertSheet(n):null)});
+  sync();save();let sisa=0;
+  if(ONLINE){let tanpaKemajuan=0,terakhir=Infinity;
+   for(let i=0;i<600;i++){const n=TKDNSYNC.pending();sisa=n;if(!n)break;
+    tanpaKemajuan=n>=terakhir?tanpaKemajuan+1:0;terakhir=n;if(tanpaKemajuan>=6)break;
+    IMP.msg='Menyimpan ke Google Sheet, sisa '+n+' baris...';render();await TKDNSYNC.flush();await new Promise(r=>setTimeout(r,300))}
+   sisa=TKDNSYNC.pending()}
+  IMP={hasil,sisa,file}}
+ catch(e){IMP={err:'Impor gagal: '+(e.message||e)+'. Data yang sudah masuk tidak dihapus; ulangi impor untuk melengkapi.',peta:{verif:{},qc:{}}}}
+ finally{if(ONLINE)TKDNSYNC.sunyi=false}
+ render()}
+document.addEventListener('change',e=>{if(e.target.id==='impfile'){const f=e.target.files[0];e.target.value='';impBaca(f)}
+ const k=e.target.dataset.impmap;if(k&&IMP.peta){const n=e.target.dataset.nama;if(e.target.value)IMP.peta[k][n]=e.target.value;else delete IMP.peta[k][n]}});
 function regPanel(){
  const rows=regRows();
  return `<div class="panel" id="regpanel"><h2>Regulasi (dasar hitung TKDN)</h2><p>Daftar ini menjadi pilihan Regulasi pada Monitoring, menu Input proyek. Mengubah atau menghapus regulasi tidak mengubah proyek yang sudah dibuat. Minimal satu regulasi harus tersisa.</p>
@@ -394,7 +447,7 @@ function teamOnline(man){
  return head('Tim dan data','Pengguna harus didaftarkan dengan email Google. Hanya admin yang dapat mengubah daftar ini.')+
  `<div class="panel"><div class="scroll"><table><tr><th>Email</th><th>Nama</th><th>Admin</th><th>Verifikator</th><th>QC</th></tr>${db.staff.map(s=>`<tr><td>${esc(s.id)}</td><td><input aria-label="Nama" data-staff="${esc(s.id)}" data-k="name" value="${esc(s.name)}" ${man?'':'disabled'}></td>${['m','v','q'].map(k=>`<td><input type="checkbox" aria-label="${k}" data-staff="${esc(s.id)}" data-k="${k}" ${s[k]?'checked':''} ${man?'':'disabled'}></td>`).join('')}</tr>`).join('')}</table></div></div>
  ${man?`<div class="panel" id="mohon"><h2>Permohonan akses</h2><p>Memuat...</p></div><form class="panel" id="newstaff"><h2>Tambah pengguna</h2><div class="grid"><label>Email Google<input name="email" type="email" required></label><label>Nama lengkap<input name="name" required></label></div><div class="actions"><button class="btn">Tambah sebagai verifikator</button></div><p>Peran dapat diubah di tabel setelah ditambahkan.</p></form>
- <div class="panel" id="nba"><h2>Penomoran BA otomatis</h2><p>Memuat...</p></div>${regPanel()}`:''}
+ <div class="panel" id="nba"><h2>Penomoran BA otomatis</h2><p>Memuat...</p></div>${regPanel()}${impPanel()}`:''}
  <div class="panel"><h2>Data bersama</h2><p>Data pekerjaan dan monitoring tersimpan di Google Sheet dan terlihat oleh semua pengguna. Isian BA, LHV, dan QC di layar pembuatnya masih tersimpan di peramban masing-masing.</p></div>`}
 
 /* ---------- tahapan pekerjaan ---------- */
@@ -463,9 +516,9 @@ function finish(){
 }
 
 function stageForm(j,i){
- if(i===0)return `<p>Pilih berdasarkan beban saat ini. Urutan teratas paling longgar.</p><div class="form"><label>Verifikator<select name="v" required><option value="">Pilih verifikator</option>${db.staff.filter(s=>s.v).sort((a,b)=>load(a.id)-load(b.id)).map(s=>opt(s.id,`${s.name} (${load(s.id)} pekerjaan aktif)`,j.v)).join('')}</select></label></div>`;
+ if(i===0)return `<p>Pilih berdasarkan beban saat ini. Urutan teratas paling longgar.</p><div class="form"><label>Verifikator<select name="v" required><option value="">Pilih verifikator</option>${db.staff.filter(s=>s.v&&!s.ext).sort((a,b)=>load(a.id)-load(b.id)).map(s=>opt(s.id,`${s.name} (${load(s.id)} pekerjaan aktif)`,j.v)).join('')}</select></label></div>`;
  if(i===1)return `<div class="form">${inp('Tanggal verifikasi lapangan','visit',j.visit||addWork(today(),2),'date','required')}${inp('Catatan untuk verifikator','visitNote',j.visitNote||'')}</div>`;
- if(i===2)return `<div class="form"><label>Petugas QC (tidak boleh sama dengan verifikator)<select name="q" required><option value="">Pilih QC</option>${db.staff.filter(s=>s.q&&s.id!==j.v).map(s=>opt(s.id,s.name,j.q)).join('')}</select></label></div>`;
+ if(i===2)return `<div class="form"><label>Petugas QC (tidak boleh sama dengan verifikator)<select name="q" required><option value="">Pilih QC</option>${db.staff.filter(s=>s.q&&!s.ext&&s.id!==j.v).map(s=>opt(s.id,s.name,j.q)).join('')}</select></label></div>`;
  if(i===3)return `<p>Kunjungan ${fmt(j.visit)} di ${esc(j.address)}.</p>${rows('agenda',AG,j.agenda.length?j.agenda:[{time:'09:00',act:'Pertemuan pembukaan',pic:'Verifikator'}])}`;
  return `<p>Isi peserta yang hadir. Peserta pertama yang instansinya sama dengan nama perusahaan menjadi perwakilan di berita acara.</p>${rows('attend',AT,j.attend.length?j.attend:[{name:person(j.v),org:'BBSPJPPI',role:'Verifikator'},{name:'',org:j.company,role:''}])}`;
 }
@@ -556,6 +609,10 @@ document.addEventListener('click',e=>{
  if(a==='finish')finish();
  if(a==='return'){const j=job(),n=$('#qcnote').value.trim();if(!n)return toast('Tulis catatan QC agar verifikator tahu yang harus diperbaiki.');if(lock(j))return toast(lock(j));advance(j,'Revisi LHV',{keterangan:n});j.qcNote=n;j.returned=n;j.stage=6;ui.sel=6;log(j,'LHV dikembalikan: '+n);save();render();toast('LHV dikembalikan ke verifikator.')}
  if(a==='logout')return TKDNSYNC.logout();
+ if(a==='arsip'){ui.arsip=!ui.arsip;return render()}
+ if(a==='imp-batal'){IMP={};return render()}
+ if(a==='imp-jalan')return impJalan();
+ if(a==='imp-selesai'){IMP={};return render()}
  if(a==='dl')return unduh(+t.dataset.i);
  if(a==='mohon-ya'||a==='mohon-no')return putuskan(t.dataset.email,a==='mohon-ya');
  if(a&&a.startsWith('nba-'))return nbaAksi(a,t);

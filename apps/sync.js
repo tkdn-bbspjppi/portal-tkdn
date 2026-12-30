@@ -124,7 +124,7 @@
 
   /* ---------- sinkron baris ---------- */
   const mark = (s, r, v, q) => { (st.synced[s] = st.synced[s] || {})[r] = { h: hash(norm(v)), q, v: norm(v) }; };
-  function resetLocal() { try { localStorage.removeItem('tkdn_online_v1'); } catch (e) {} st = { seq: 0, user: '', synced: {} }; save(); }
+  function resetLocal() { try { localStorage.removeItem('tkdn_online_v1'); } catch (e) {} try { G().invalidate(); } catch (e) {} st = { seq: 0, user: '', synced: {} }; save(); }
 
   function diff() {
     const d = G().dump(), ops = [];
@@ -140,14 +140,18 @@
     return ops;
   }
 
+  const BAGIAN = 40; // batas server 200; bagian kecil menjaga kunci tidak lama dipegang
   let busy = false, again = false, notes = [];
   async function flush() {
     if (busy) { again = true; return; }
     busy = true;
     try {
-      const ops = diff();
-      if (!ops.length) return;
-      status('Menyimpan...');
+      const semua = diff();
+      if (!semua.length) return;
+      for (let mulai = 0; mulai < semua.length; mulai += BAGIAN) {
+      const ops = semua.slice(mulai, mulai + BAGIAN);
+      if (api.sunyi) ops.forEach(o => { o.n = 1; });
+      status(semua.length > BAGIAN ? 'Menyimpan ' + Math.min(mulai + BAGIAN, semua.length) + ' dari ' + semua.length + '...' : 'Menyimpan...');
       const res = await call('push', { ops });
       const back = [];
       res.hasil.forEach((h, i) => {
@@ -169,6 +173,7 @@
       if (back.length) G().apply(back);
       save();
       if (back.length) api.onChange(back, notes.splice(0).join(' | '));
+      }
     } catch (e) { console.warn('flush', e); } finally {
       busy = false;
       if (again) { again = false; setTimeout(flush, 300); }
@@ -178,7 +183,7 @@
   async function pull() {
     const res = await call('pull', { since: st.seq });
     if (st.user && st.user !== res.me.email) { resetLocal(); return pull(); }
-    if (res.full) { try { localStorage.removeItem('tkdn_online_v1'); } catch (e) {} st.synced = {}; }
+    if (res.full) { try { localStorage.removeItem('tkdn_online_v1'); } catch (e) {} try { G().invalidate(); } catch (e) {} st.synced = {}; }
     st.user = res.me.email; api.me = res.me;
     const list = res.ch.map(c => c.d ? { s: c.s, r: c.r, d: 1 } : { s: c.s, r: c.r, d: 0, v: dec(c.v) });
     if (list.length || res.full) G().apply(list);
@@ -207,6 +212,7 @@
     return list;
   };
   api.flush = flush;
+  api.pending = () => diff().length;
   api.refresh = async () => { await flush(); const l = await pull(); if (l.length) api.onChange(l, ''); };
   api.call = call;
   api.logout = function () { try { sessionStorage.removeItem(TKEY); } catch (e) {} try { google.accounts.id.disableAutoSelect(); } catch (e) {} resetLocal(); location.reload(); };

@@ -116,3 +116,22 @@ Admin mengelola daftar regulasi di **Tim dan data > Regulasi**: tambah, ubah, da
 - Jangan simpan kunci atau token di kode atau GitHub. Kunci penomoran lama di repositori `ba-verlap` akun lama harus dianggap bocor.
 - Daftar libur di `Code.gs` dan `PB_LIBUR` di `Backend.gs` harus selalu sama.
 
+## Impor data monitoring lama (Excel)
+
+Untuk memindahkan data dari sistem monitoring yang lama:
+1. Di Google Sheet lama pilih **File, Download, Microsoft Excel (.xlsx)**.
+2. Di portal, masuk sebagai Admin, buka **Tim dan data**, lalu panel **Impor data monitoring lama (Excel)**. Pilih berkas tadi.
+3. Periksa pratinjau: jumlah baris yang akan diimpor, yang sudah ada (dilewati), dan baris bermasalah.
+4. Untuk verifikator dan QC yang namanya belum terdaftar, pilih akun terdaftar yang sama orangnya. Bila dibiarkan, nama tetap tertulis seperti data lama dan pekerjaannya tidak muncul di akun siapa pun. Nama yang sama persis dengan akun terdaftar dicocokkan otomatis.
+5. Klik **Impor**. Jangan menutup halaman sampai muncul "Impor selesai". Di mode online data dikirim bertahap ke Google Sheet.
+
+Yang diimpor: DataProyek, RiwayatJeda, RiwayatTahapan, DataPenawaran, DataPembayaran, dan daftar peraturan (DataMaster) yang belum ada.
+Yang sengaja tidak diimpor: **DataUser** (berisi kata sandi; pengguna baru mendaftar lewat akun Google) dan DataLog.
+
+Hal yang perlu diketahui:
+- Impor aman diulang. Baris yang sudah ada (ID proyek, atau kombinasi ID, tahapan, dan tanggal untuk riwayat) dilewati.
+- Tidak ada email atau WhatsApp yang dikirim saat impor, walaupun banyak proyek yang menunjuk verifikator.
+- Proyek yang sudah selesai atau ditolak tampil di dasbor dan laporan, tetapi di menu Pekerjaan disembunyikan secara bawaan (tombol "Tampilkan pekerjaan selesai dan ditolak").
+- Proyek yang masih berjalan dibuka di tahap yang sesuai dengan statusnya di monitoring. Isian BA, LHV, dan QC dari aplikasi lama tidak ikut, karena tersimpan di peramban pembuatnya.
+- Setelah selesai, hapus berkas Excel itu dari komputer yang tidak perlu, terutama karena memuat data kontak dan kata sandi lama.
+

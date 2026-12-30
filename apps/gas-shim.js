@@ -16,7 +16,13 @@
   const base = document.currentScript.src;
   let raw = null, book = {};
   const pack = () => JSON.stringify(book, function (k, v) { return this[k] instanceof Date ? { $d: this[k].getTime() } : v; });
+  /* data dimuat ulang dari localStorage hanya bila ada perubahan dari jendela lain (peristiwa storage);
+     membaca dan membandingkan teks sebesar beberapa MB di setiap akses sel membuat data ratusan proyek sangat lambat */
+  let kotor = true;
+  window.addEventListener('storage', e => { if (e.key === KEY || e.key === null) kotor = true; });
   function sync() {
+    if (!kotor) return;
+    kotor = false;
     const now = localStorage.getItem(KEY);
     if (now !== raw) { raw = now; book = now ? JSON.parse(now, (k, v) => v && v.$d !== undefined ? new Date(v.$d) : v) : {}; }
   }
@@ -41,9 +47,9 @@
   function sheet(name) {
     const rows = () => (sync(), book[name]);
     const width = () => Math.max(1, ...rows().map(r => r.length), name === 'DataProyek' ? 30 : 1);
-    const read = (r, c, nr, nc) => Array.from({ length: nr }, (_, i) => Array.from({ length: nc }, (_, j) => {
-      const v = rows()[r - 1 + i]?.[c - 1 + j] ?? ''; return v instanceof Date ? new Date(v.getTime()) : v;
-    }));
+    const read = (r, c, nr, nc) => { const all = rows(); return Array.from({ length: nr }, (_, i) => Array.from({ length: nc }, (_, j) => {
+      const v = all[r - 1 + i]?.[c - 1 + j] ?? ''; return v instanceof Date ? new Date(v.getTime()) : v;
+    })); };
     const write = (r, c, values) => {
       const all = rows();
       values.forEach((line, i) => line.forEach((v, j) => {
@@ -117,7 +123,8 @@
       });
       commit();
     },
-    clear() { localStorage.removeItem(KEY); raw = null; book = {}; }
+    clear() { localStorage.removeItem(KEY); raw = null; book = {}; kotor = true; },
+    invalidate() { kotor = true; }
   };
 
   /* google.script.run */
