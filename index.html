@@ -3,7 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="no-referrer">
 <title>Sertifikasi TKDN BBSPJPPI</title>
+<script>try{if(window.top!==window.self){void window.top.location.href}}catch(e){document.documentElement.innerHTML='';throw e}</script>
 <link rel="icon" href="apps/assets/logo-bbspjppi.png">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -525,7 +528,7 @@ function submitStage(f){
 /* ---------- dokumen cetak ---------- */
 function showDoc(){
  const j=job(), i=ui.sel;
- const info=`<table><tr><td style="width:30%">Nomor pekerjaan</td><td>${j.id}</td></tr><tr><td>Perusahaan</td><td>${esc(j.company)}</td></tr><tr><td>Produk</td><td>${esc(j.product)}</td></tr><tr><td>Alamat</td><td>${esc(j.address)}</td></tr><tr><td>Tanggal kunjungan</td><td>${fmt(j.visit)}</td></tr><tr><td>Verifikator</td><td>${esc(person(j.v))}</td></tr></table>`;
+ const info=`<table><tr><td style="width:30%">Nomor pekerjaan</td><td>${esc(j.id)}</td></tr><tr><td>Perusahaan</td><td>${esc(j.company)}</td></tr><tr><td>Produk</td><td>${esc(j.product)}</td></tr><tr><td>Alamat</td><td>${esc(j.address)}</td></tr><tr><td>Tanggal kunjungan</td><td>${fmt(j.visit)}</td></tr><tr><td>Verifikator</td><td>${esc(person(j.v))}</td></tr></table>`;
  const tbl=(cols,data,ttd)=>`<h3>Rincian</h3><table><tr><th>No.</th>${cols.map(c=>`<th>${c[1]}</th>`).join('')}${ttd?'<th>Tanda tangan</th>':''}</tr>${data.map((r,n)=>`<tr><td>${n+1}</td>${cols.map(c=>`<td>${esc(r[c[0]])}</td>`).join('')}${ttd?'<td style="width:130px;height:34px"></td>':''}</tr>`).join('')}</table>`;
  const title={3:'Jadwal Verifikasi Lapangan',4:'Daftar Hadir Verifikasi Lapangan'}[i];
  const body=i===3?tbl(AG,j.agenda):tbl(AT,j.attend,true);

@@ -27,7 +27,11 @@ function doGet() { return out_({ ok: true, pesan: 'Backend portal TKDN aktif.' }
 
 function doPost(e) {
   try {
-    const req = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    const mentah = (e && e.postData && e.postData.contents) || '{}';
+    if (mentah.length > 24 * 1024 * 1024) throw gagal_('INPUT', 'Permintaan terlalu besar.');
+    const req = JSON.parse(mentah);
+    if (!req || typeof req !== 'object' || Array.isArray(req)) throw gagal_('INPUT', 'Permintaan tidak valid.');
+    if (req.action !== 'upload' && mentah.length > 1500000) throw gagal_('INPUT', 'Permintaan terlalu besar.');
     if (req.action === 'status' || req.action === 'daftar') {
       const em = emailDari_(req.token);
       return out_(req.action === 'status' ? statusMohon_(em) : daftar_(em, req));
@@ -45,7 +49,10 @@ function doPost(e) {
     if (req.action === 'ubahBA') return out_(ubahBA_(user, req));
     throw gagal_('AKSI', 'Aksi tidak dikenal.');
   } catch (err) {
-    return out_({ ok: false, kode: err.kode || 'ERR', error: err.kode ? err.message : 'Kesalahan server: ' + err });
+    if (err.kode) return out_({ ok: false, kode: err.kode, error: err.message });
+    const idG = Utilities.getUuid().slice(0, 8);
+    console.error('[' + idG + '] ' + err + (err && err.stack ? '\n' + err.stack : ''));
+    return out_({ ok: false, kode: 'ERR', error: 'Terjadi kesalahan di server (kode ' + idG + '). Hubungi admin dengan kode ini.' });
   }
 }
 
@@ -70,9 +77,25 @@ function emailDari_(token) {
   const cache = CacheService.getScriptCache();
   const key = 't' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, token));
   let email = cache.get(key);
+  if (cache.get('x' + key)) throw gagal_('LOGIN', 'Sesi login tidak valid atau kedaluwarsa. Masuk lagi.');
   if (!email) {
+    // pemeriksaan awal tanpa fetch: bentuk JWT, audiens, dan masa berlaku (melindungi kuota UrlFetch)
+    const cid0 = PropertiesService.getScriptProperties().getProperty('CLIENT_ID');
+    try {
+      const bag = String(token).split('.');
+      if (bag.length !== 3 || String(token).length > 4096) throw new Error('bentuk');
+      const pl = JSON.parse(Utilities.newBlob(Utilities.base64DecodeWebSafe(bag[1])).getDataAsString());
+      if (!cid0 || pl.aud !== cid0) throw new Error('aud');
+      if (!(Number(pl.exp) * 1000 > Date.now())) throw new Error('exp');
+    } catch (e) {
+      try { cache.put('x' + key, '1', 120); } catch (e2) {}
+      throw gagal_('LOGIN', 'Sesi login tidak valid atau kedaluwarsa. Masuk lagi.');
+    }
     const r = UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(token), { muteHttpExceptions: true });
-    if (r.getResponseCode() !== 200) throw gagal_('LOGIN', 'Sesi login tidak valid atau kedaluwarsa. Masuk lagi.');
+    if (r.getResponseCode() !== 200) {
+      try { cache.put('x' + key, '1', 120); } catch (e2) {}
+      throw gagal_('LOGIN', 'Sesi login tidak valid atau kedaluwarsa. Masuk lagi.');
+    }
     const info = JSON.parse(r.getContentText());
     const cid = PropertiesService.getScriptProperties().getProperty('CLIENT_ID');
     if (!cid || info.aud !== cid) throw gagal_('LOGIN', 'Token bukan untuk aplikasi ini.');
@@ -108,10 +131,6 @@ function statusMohon_(email) {
 }
 
 function daftar_(email, req) {
-  const st = statusMohon_(email).status;
-  if (st === 'TERDAFTAR') throw gagal_('INPUT', 'Akun sudah terdaftar. Muat ulang halaman lalu masuk.');
-  if (st === 'MENUNGGU') throw gagal_('INPUT', 'Permohonan Anda sudah dikirim dan menunggu persetujuan admin.');
-  if (st === 'DITOLAK') throw gagal_('INPUT', 'Permohonan Anda sebelumnya ditolak. Hubungi admin.');
   const nama = String(req.nama || '').replace(/\s+/g, ' ').trim().slice(0, 80);
   const hp = String(req.hp || '').replace(/[^0-9+]/g, '').slice(0, 20);
   const peran = req.peran === 'QC' ? 'QC' : 'Verifikator';
@@ -119,11 +138,15 @@ function daftar_(email, req) {
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
+    const st = statusMohon_(email).status;
+    if (st === 'TERDAFTAR') throw gagal_('INPUT', 'Akun sudah terdaftar. Muat ulang halaman lalu masuk.');
+    if (st === 'MENUNGGU') throw gagal_('INPUT', 'Permohonan Anda sudah dikirim dan menunggu persetujuan admin.');
+    if (st === 'DITOLAK') throw gagal_('INPUT', 'Permohonan Anda sebelumnya ditolak. Hubungi admin.');
     const baris = mohonBaris_();
     if (baris.filter(function (x) { return x.v[5] === 'Menunggu'; }).length >= 200) throw gagal_('INPUT', 'Antrean permohonan penuh. Hubungi admin.');
     mohonSheet_().appendRow([email, aman_(nama), "'" + hp, peran, wib_(), 'Menunggu', '', '']);
   } finally { lock.releaseLock(); }
-  beritahuManajer_('Permohonan akses baru', nama + ' (' + email + ', ' + peran + (hp ? ', HP ' + hp : '') + ') meminta akses ke portal TKDN. Buka menu Tim dan data > Permohonan akses untuk menyetujui atau menolak.');
+  if (batas_('notifDaftar', 20, 3600)) beritahuManajer_('Permohonan akses baru', nama + ' (' + email + ', ' + peran + (hp ? ', HP ' + hp : '') + ') meminta akses ke portal TKDN. Buka menu Tim dan data > Permohonan akses untuk menyetujui atau menolak.');
   return { ok: true, status: 'MENUNGGU' };
 }
 
@@ -131,6 +154,21 @@ function daftar_(email, req) {
  * Properti skrip opsional: NOTIF = off (matikan semua), FONNTE_TOKEN, PORTAL_URL.
  * Kegagalan kirim tidak menggagalkan permohonan. Perlu izin kirim email saat deploy. */
 function tautan_() { const u = PropertiesService.getScriptProperties().getProperty('PORTAL_URL'); return u ? '\n\n' + u : ''; }
+
+/* pembatas frekuensi sederhana (per kunci, per jendela detik). true = boleh lanjut */
+function batas_(kunci, maks, detik) {
+  try {
+    const c = CacheService.getScriptCache(), k = 'b' + kunci;
+    const n = Number(c.get(k) || 0);
+    if (n >= maks) return false;
+    c.put(k, String(n + 1), detik);
+    return true;
+  } catch (e) { return true; }
+}
+/* teks dari pengguna: satu baris/rapi, dipotong, tanpa tautan aktif yang mudah dipakai untuk phishing */
+function teks_(x, maks) {
+  return String(x == null ? '' : x).replace(/[\u0000-\u0008\u000b-\u001f]/g, ' ').replace(/https?:\/\//gi, '').slice(0, maks || 200);
+}
 
 function kirimEmail_(ke, subjek, isi) {
   try {
@@ -151,7 +189,7 @@ function kirimWa_(hp, pesan) {
 
 function beritahuManajer_(subjek, isi) {
   if (PropertiesService.getScriptProperties().getProperty('NOTIF') === 'off') return;
-  bacaTab_('Pengguna').filter(function (r) { return !r.del && r.v && (r.v[2] === true || String(r.v[2]).toLowerCase() === 'true') && r.v[6] !== false; })
+  bacaTab_('Pengguna').filter(function (r) { return !r.del && r.v && (r.v[2] === true || String(r.v[2]).toLowerCase() === 'true') && aktif_(r.v[6]); })
     .forEach(function (r) {
       kirimEmail_(String(r.v[0]), subjek, isi + tautan_());
       kirimWa_(r.v[5], '[PORTAL TKDN] ' + subjek + '\n' + isi + tautan_());
@@ -189,11 +227,17 @@ function putuskan_(user, req) {
   return { ok: true };
 }
 
+/* akun aktif kecuali ditandai tidak aktif secara eksplisit (false, 0, tidak, no, nonaktif) */
+function aktif_(x) {
+  if (x === false || x === 0) return false;
+  return ['false', '0', 'tidak', 'no', 'nonaktif', 'off'].indexOf(String(x).trim().toLowerCase()) < 0;
+}
+
 function cariUser_(email) {
   const r = bacaTab_('Pengguna').find(x => !x.del && String(x.v[0]).toLowerCase() === email);
   if (!r) return null;
   const v = r.v;
-  if (v[6] === false || String(v[6]).toLowerCase() === 'false') return null;
+  if (!aktif_(v[6])) return null;
   const yes = x => x === true || String(x).toLowerCase() === 'true';
   return { email: email, nama: String(v[1]).trim(), m: yes(v[2]), v: yes(v[3]), q: yes(v[4]) };
 }
@@ -226,14 +270,32 @@ function push_(user, ops) {
   return hasil;
 }
 
+const PB_MAKS_OPS = 200, PB_MAKS_KOLOM = 60, PB_MAKS_JSON = 45000;
+
+/* periksa bentuk satu operasi sebelum disentuh; lempar galat bila tidak sah */
+function cekOp_(op) {
+  if (!op || typeof op !== 'object' || Array.isArray(op)) throw new Error('Operasi tidak valid.');
+  if (typeof op.s !== 'string' || !Object.prototype.hasOwnProperty.call(TAB, op.s)) throw new Error('Tab tidak dikenal.');
+  if (typeof op.r !== 'string' || !/^[A-Za-z0-9_-]{1,40}$/.test(op.r)) throw new Error('ID baris tidak valid.');
+  if (!op.d) {
+    if (!Array.isArray(op.v) || !op.v.length || op.v.length > PB_MAKS_KOLOM) throw new Error('Isi baris tidak valid.');
+    if (JSON.stringify(op.v).length > PB_MAKS_JSON) throw new Error('Isi baris terlalu besar (maks. ' + PB_MAKS_JSON + ' karakter).');
+  }
+}
+
 function pushInti_(user, ops, kabar) {
+  if (!Array.isArray(ops)) throw gagal_('INPUT', 'Permintaan tidak valid.');
+  if (ops.length > PB_MAKS_OPS) throw gagal_('INPUT', 'Terlalu banyak perubahan sekaligus (maks. ' + PB_MAKS_OPS + ').');
   const lock = LockService.getScriptLock();
   lock.waitLock(25000);
+  const prop = PropertiesService.getScriptProperties();
+  let qTerakhir = Number(prop.getProperty('SEQ') || 0);
   try {
     const hasil = [];
     const cache = {};
     ops.forEach(function (op) {
       try {
+        cekOp_(op);
         op.v = op.v ? dec_(op.v) : null;
         const def = TAB[op.s];
         if (!def) throw new Error('Tab tidak dikenal.');
@@ -249,7 +311,8 @@ function pushInti_(user, ops, kabar) {
         }
         const alasan = izin_(user, op, lama);
         if (alasan) throw new Error(alasan);
-        const q = seqBaru_();
+        if (op.s === 'Pengguna' && !op.d) cekNamaUnik_(baris, op);
+        const q = ++qTerakhir;
         if (op.d) tulisBaris_(op.s, ada, null, q, op.r);
         else tulisBaris_(op.s, ada, op.v, q, op.r);
         if (!op.d && op.v) { try { catatKabar_(kabar, op, lama); } catch (e) {} }
@@ -257,13 +320,24 @@ function pushInti_(user, ops, kabar) {
         else baris.push({ rid: op.r, seq: q, del: !!op.d, v: op.d ? null : op.v });
         hasil.push({ r: op.r, ok: true, q: q });
       } catch (e) {
-        hasil.push({ r: op.r, s: op.s, ok: false, why: String(e.message || e), tolak: true });
+        hasil.push({ r: op && op.r, s: op && op.s, ok: false, why: String(e.message || e), tolak: true });
       }
     });
-    return { ok: true, hasil: hasil, seq: Number(PropertiesService.getScriptProperties().getProperty('SEQ') || 0) };
+    return { ok: true, hasil: hasil, seq: qTerakhir };
   } finally {
+    // nomor urut disimpan SETELAH baris tertulis, supaya pull yang berjalan bersamaan tidak melewatkan baris
+    try { prop.setProperty('SEQ', String(Math.max(qTerakhir, Number(prop.getProperty('SEQ') || 0)))); } catch (e) { console.error('Gagal simpan SEQ: ' + e); }
     lock.releaseLock();
   }
+}
+
+/* nama pengguna harus unik: kepemilikan pekerjaan dan penerima notifikasi dicocokkan lewat nama */
+function cekNamaUnik_(baris, op) {
+  const nama = String(op.v[1] || '').replace(/\s+/g, ' ').trim();
+  if (nama.length < 3) throw new Error('Nama pengguna minimal 3 karakter.');
+  op.v[1] = nama;
+  const kembar = baris.find(function (r) { return r.rid !== op.r && !r.del && r.v && String(r.v[1]).replace(/\s+/g, ' ').trim().toLowerCase() === nama.toLowerCase(); });
+  if (kembar) throw new Error('Nama "' + nama + '" sudah dipakai pengguna lain. Gunakan nama yang berbeda.');
 }
 
 /* aturan hak akses; kembalikan teks alasan bila ditolak */
@@ -282,6 +356,8 @@ function izin_(user, op, lama) {
     return '';
   }
   if (s === 'RiwayatJeda' || s === 'RiwayatTahapan' || s === 'PortalJob') {
+    if (lama && String(lama[0]) !== String(op.v[0])) return 'ID pekerjaan pada baris tidak boleh diubah.';
+    if (lama && !milik(lama[0])) return 'Bukan pekerjaan Anda.';
     return milik(op.v[0]) ? '' : 'Bukan pekerjaan Anda.';
   }
   return 'Tidak diizinkan.';
@@ -317,16 +393,28 @@ function folderJob_(id) {
 
 function idAman_(id) { id = String(id || ''); if (!/^[\w .\-\/]{1,60}$/.test(id) || id.indexOf('..') >= 0) throw gagal_('INPUT', 'ID proyek tidak valid.'); return id.replace(/\//g, '_'); }
 
+/* tipe berkas ditentukan server dari ekstensi, bukan dari klien */
+function mimeDari_(nama) {
+  const e = String(nama).split('.').pop().toLowerCase();
+  return { pdf: 'application/pdf', doc: 'application/msword', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    xls: 'application/vnd.ms-excel', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg' }[e] || 'application/octet-stream';
+}
+
 function upload_(user, req) {
   const id = idAman_(req.id);
   if (!milik_(user, req.id)) throw gagal_('IZIN', 'Bukan pekerjaan Anda.');
   const nama = String(req.nama || '').replace(/[\\\/:*?"<>|\u0000-\u001f]/g, '_').slice(0, 120);
   if (!EKSTENSI.test(nama)) throw gagal_('INPUT', 'Jenis berkas tidak diizinkan (PDF, Word, Excel, gambar).');
-  const bytes = Utilities.base64Decode(String(req.data || ''));
+  const b64 = String(req.data || '');
+  if (!b64.length || b64.length > Math.ceil(MAKS_BYTE * 4 / 3) + 8) throw gagal_('INPUT', 'Ukuran berkas harus 1 byte sampai 15 MB.');
+  if (!batas_('upload' + user.email, 30, 3600)) throw gagal_('INPUT', 'Terlalu banyak unggahan. Coba lagi satu jam lagi.');
+  const bytes = Utilities.base64Decode(b64);
   if (!bytes.length || bytes.length > MAKS_BYTE) throw gagal_('INPUT', 'Ukuran berkas harus 1 byte sampai 15 MB.');
+  const mimeSah = mimeDari_(nama);
   const waktu = Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyyyMMdd-HHmmss');
-  const f = folderJob_(id).createFile(Utilities.newBlob(bytes, String(req.mime || 'application/octet-stream'), waktu + ' ' + nama));
-  return { ok: true, file: { id: f.getId(), nama: nama, mime: String(req.mime || ''), size: bytes.length } };
+  const f = folderJob_(id).createFile(Utilities.newBlob(bytes, mimeSah, waktu + ' ' + nama));
+  return { ok: true, file: { id: f.getId(), nama: nama, mime: mimeSah, size: bytes.length } };
 }
 
 function unduh_(user, req) {
@@ -394,7 +482,7 @@ function seqBaru_() {
 }
 function enc_(v) { return JSON.parse(JSON.stringify(v, function (k, x) { return this[k] instanceof Date ? { $d: this[k].getTime() } : x; })); }
 function dec_(v) { return JSON.parse(JSON.stringify(v), function (k, x) { return x && typeof x === 'object' && x.$d !== undefined ? new Date(x.$d) : x; }); }
-function aman_(x) { return (typeof x === 'string' && /^[=+@]/.test(x)) ? "'" + x : x; }
+function aman_(x) { return (typeof x === 'string' && /^[=+@\-\t\r]/.test(x)) ? "'" + x : x; }
 function gagal_(kode, pesan) { const e = new Error(pesan); e.kode = kode; return e; }
 function out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 
@@ -450,10 +538,12 @@ function dalamKunciBA_(fn) {
 }
 function nomorBA_(user, req) {
   if (!user.m && !user.v) throw gagal_('IZIN', 'Hanya Admin atau Verifikator yang dapat mengambil nomor BA.');
+  if (!user.m && !batas_('nba' + user.email, 30, 3600)) throw gagal_('INPUT', 'Terlalu sering mengambil nomor BA. Coba lagi nanti atau hubungi admin.');
   return dalamKunciBA_(function () {
     const sh = logBA_(), p = periodeBA_();
     let maks = awalBA_(p.tahun, p.bulan) - 1;
     barisBA_(sh, p.tahun, p.bulan).forEach(function (b) { maks = Math.max(maks, Number(b.v[3])); });
+    if (maks + 1 > 999) throw gagal_('INPUT', 'Nomor BA bulan ini sudah mencapai 999. Hubungi admin.');
     return { ok: true, no_ba: tulisNomorBA_(sh, user, p.tahun, p.bulan, maks + 1, req, p.now) };
   });
 }
@@ -554,6 +644,7 @@ function hariKerja_(a, b) {
   let d = Date.UTC(+a.slice(0, 4), +a.slice(5, 7) - 1, +a.slice(8, 10));
   const t = Date.UTC(+b.slice(0, 4), +b.slice(5, 7) - 1, +b.slice(8, 10));
   let c = 0;
+  if (t - d > 3660 * 86400000) return 3660;
   while (d < t) {
     const dt = new Date(d), w = dt.getUTCDay();
     const k = dt.getUTCFullYear() + '-' + ('0' + (dt.getUTCMonth() + 1)).slice(-2) + '-' + ('0' + dt.getUTCDate()).slice(-2);
@@ -588,7 +679,7 @@ function slaProyek_(v, hariIni) {
 function orang_(nama) {
   nama = String(nama || '').trim();
   if (!nama) return null;
-  const r = bacaTab_('Pengguna').find(function (x) { return !x.del && x.v && x.v[6] !== false && String(x.v[1]).trim() === nama; });
+  const r = bacaTab_('Pengguna').find(function (x) { return !x.del && x.v && aktif_(x.v[6]) && String(x.v[1]).trim() === nama; });
   return r ? { email: String(r.v[0]), hp: r.v[5], nama: nama } : null;
 }
 function kabarKe_(orang, subjek, isi, ringkas) {
@@ -623,8 +714,10 @@ function catatKabar_(kabar, op, lama) {
 }
 
 function kirimKabar_(pelaku, k) {
+  k.perusahaan = teks_(k.perusahaan, 150); k.produk = teks_(k.produk, 150); k.jenis = teks_(k.jenis, 80); k.id = teks_(k.id, 40);
   if (k.t === 'tugas') {
     if (k.nama === pelaku.nama) return;
+    if (!batas_('tugas' + k.id + k.nama, 3, 3600)) return;
     kabarKe_(orang_(k.nama), 'Penugasan baru: ' + k.perusahaan,
       'Halo ' + k.nama + ',\n\nAnda ditugaskan sebagai ' + k.peran + ' untuk pekerjaan berikut:\n\n' +
       'Perusahaan : ' + k.perusahaan + '\nProduk     : ' + k.produk + '\nID Proyek  : ' + k.id + '\nJenis      : ' + k.jenis +
@@ -639,7 +732,10 @@ function kirimKabar_(pelaku, k) {
       'Halo ' + ver + ',\n\nVerifikasi lapangan untuk ' + p.v[2] + ' (ID ' + k.id + ') dijadwalkan pada ' + tglIndo_(k.tanggal) + '.',
       'Jadwal verlap ' + p.v[2] + ': ' + tglIndo_(k.tanggal));
   } else if (k.t === 'jeda') {
+    if (!batas_('jeda' + k.id, 2, 3600)) return;
     const info = jedaAktifMap_()[String(k.id)] || {};
+    info.dokumen = teks_(info.dokumen, 300); info.alasan = teks_(info.alasan, 300);
+    k.perusahaan = teks_(k.perusahaan, 150); k.verifikator = teks_(k.verifikator, 100);
     beritahuManajer_('Jeda SLA: ' + k.perusahaan,
       'SLA pekerjaan ' + k.perusahaan + ' (ID ' + k.id + ') dijeda' + (k.verifikator ? ' oleh ' + k.verifikator : '') +
       (k.sejak ? ' sejak ' + tglIndo_(k.sejak) : '') + ', menunggu dokumen perusahaan lengkap.' +
@@ -692,7 +788,7 @@ function jalankanPengingat_(kering) {
   });
   if (semua.telat.length || semua.jeda.length) {
     const fTm = function (i) { return fT(i) + ' [' + i.ver + ']'; }, fJm = function (i) { return fJ(i) + ' [' + i.ver + ']'; };
-    bacaTab_('Pengguna').filter(function (r) { return !r.del && r.v && (r.v[2] === true || String(r.v[2]).toLowerCase() === 'true') && r.v[6] !== false; })
+    bacaTab_('Pengguna').filter(function (r) { return !r.del && r.v && (r.v[2] === true || String(r.v[2]).toLowerCase() === 'true') && aktif_(r.v[6]); })
       .forEach(function (r) {
         kirim.push({ o: { email: String(r.v[0]), hp: r.v[5] }, subjek: 'Ringkasan SLA: ' + semua.telat.length + ' melewati batas, ' + semua.jeda.length + ' jeda lama',
           isi: 'Ringkasan pekerjaan yang perlu perhatian:\n\n' + daftarItem_('Melewati batas SLA:', semua.telat, fTm) +
@@ -719,6 +815,33 @@ function pasangPengingat() {
 }
 function hapusPengingat() {
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'kirimPengingat') ScriptApp.deleteTrigger(t); });
+}
+
+/* ---------------- cadangan otomatis ----------------
+ * Menyalin seluruh Spreadsheet ke folder Drive "Portal TKDN BBSPJPPI/Cadangan" dan menyimpan 14 salinan terakhir.
+ * Jalankan pasangCadangan sekali dari editor; cadangan berjalan tiap hari sekitar pukul 02.00. */
+const PB_CADANGAN_SIMPAN = 14;
+function cadangkan() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const root = folderRoot_();
+  const it = root.getFoldersByName('Cadangan');
+  const dir = it.hasNext() ? it.next() : root.createFolder('Cadangan');
+  const nama = 'Cadangan ' + Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyyy-MM-dd HHmm');
+  DriveApp.getFileById(ss.getId()).makeCopy(nama, dir);
+  const daftar = [];
+  const fs = dir.getFiles();
+  while (fs.hasNext()) { const f = fs.next(); if (String(f.getName()).indexOf('Cadangan ') === 0) daftar.push({ f: f, n: f.getName() }); }
+  daftar.sort(function (a, b) { return a.n < b.n ? 1 : -1; });
+  daftar.slice(PB_CADANGAN_SIMPAN).forEach(function (x) { try { x.f.setTrashed(true); } catch (e) { console.error('Gagal hapus cadangan lama: ' + e); } });
+  return nama;
+}
+function pasangCadangan() {
+  hapusCadangan();
+  ScriptApp.newTrigger('cadangkan').timeBased().everyDays(1).atHour(2).create();
+  return 'Cadangan harian dipasang (sekitar pukul 02.00).';
+}
+function hapusCadangan() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'cadangkan') ScriptApp.deleteTrigger(t); });
 }
 
 // Satu kali: akun admin yang namanya masih "Manajer" diganti menjadi "Admin" (bila nama itu belum dipakai orang lain),

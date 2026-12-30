@@ -209,6 +209,6 @@
   api.flush = flush;
   api.refresh = async () => { await flush(); const l = await pull(); if (l.length) api.onChange(l, ''); };
   api.call = call;
-  api.logout = function () { try { sessionStorage.removeItem(TKEY); } catch (e) {} resetLocal(); location.reload(); };
+  api.logout = function () { try { sessionStorage.removeItem(TKEY); } catch (e) {} try { google.accounts.id.disableAutoSelect(); } catch (e) {} resetLocal(); location.reload(); };
   window.TKDNSYNC = api;
 })();

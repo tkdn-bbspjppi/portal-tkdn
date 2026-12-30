@@ -91,3 +91,28 @@ Perhitungan SLA di server mengikuti `Code.gs` monitoring (batas Verifikasi Admin
 ## Regulasi (dasar hitung TKDN)
 Admin mengelola daftar regulasi di **Tim dan data > Regulasi**: tambah, ubah, dan hapus. Daftar ini disimpan di tab `DataMaster` (kolom Peraturan) dan menjadi pilihan **Regulasi** pada Monitoring > Input proyek. Mengubah atau menghapus regulasi tidak mengubah proyek yang sudah dibuat. Minimal satu regulasi harus tersisa. Pengguna selain admin tidak melihat panel ini, dan perubahan dari mereka ditolak oleh server.
 
+## Keamanan dan cadangan
+
+**Yang sudah dijaga di server (`Backend.gs`)**
+- Token login diperiksa bentuk, audiens, dan masa berlakunya sebelum memanggil Google, sehingga token sampah tidak menghabiskan kuota.
+- Tiap perubahan data divalidasi: maksimal 200 perubahan per permintaan, 60 kolom per baris, 45.000 karakter per baris, ID baris hanya huruf, angka, `_` dan `-`, tab harus dikenal.
+- Verifikator dan QC tidak bisa menimpa atau memindahkan riwayat, jeda, dan alur pekerjaan milik orang lain.
+- Nama pengguna harus unik, karena kepemilikan pekerjaan dicocokkan lewat nama.
+- Nilai yang diawali `=`, `+`, `-`, `@` ditulis sebagai teks supaya tidak menjadi rumus Google Sheet.
+- Tipe berkas unggahan ditentukan server dari ekstensinya, ukuran diperiksa sebelum diproses, dan unggahan dibatasi 30 per jam per pengguna.
+- Pengambilan nomor BA oleh verifikator dibatasi 30 per jam dan nomor maksimal 999 per bulan.
+- Email dan WhatsApp dibatasi frekuensinya, dan teks dari pengguna dipotong serta tautannya dilucuti. Galat internal tidak dikirim ke pengguna, hanya kode acak yang bisa dicari di **Executions** Apps Script.
+- Akun dianggap nonaktif bila kolom Aktif berisi false, 0, tidak, no, atau nonaktif.
+
+**Cadangan otomatis (disarankan, sekali pasang)**
+1. Di editor Apps Script jalankan fungsi `pasangCadangan`. Setujui izin Drive bila diminta.
+2. Sheet disalin tiap hari sekitar pukul 02.00 ke folder Drive `Portal TKDN BBSPJPPI/Cadangan`. Hanya 14 salinan terakhir yang disimpan.
+3. Untuk memulihkan: buka salinan yang diinginkan, atau salin tab yang rusak ke Sheet utama. Hentikan dengan `hapusCadangan`.
+
+**Hal yang perlu dijaga manusia**
+- Jadikan hanya sedikit orang sebagai Admin, dan cocokkan nama serta no. HP pemohon sebelum menyetujui akses.
+- Jangan membagikan Google Sheet portal ke pengguna biasa. Semua akses data seharusnya lewat portal.
+- Bila akun Google pemilik skrip dipakai untuk hal lain, pertimbangkan akun khusus untuk skrip ini.
+- Jangan simpan kunci atau token di kode atau GitHub. Kunci penomoran lama di repositori `ba-verlap` akun lama harus dianggap bocor.
+- Daftar libur di `Code.gs` dan `PB_LIBUR` di `Backend.gs` harus selalu sama.
+

@@ -19,12 +19,18 @@ while ($listener.IsListening) {
     $rel = [Uri]::UnescapeDataString($ctx.Request.Url.AbsolutePath).TrimStart('/')
     if ($rel -eq '' -or $rel.EndsWith('/')) { $rel += 'index.html' }
     $path = [IO.Path]::GetFullPath((Join-Path $root $rel))
-    if ($path.StartsWith($root) -and (Test-Path -LiteralPath $path -PathType Leaf)) {
+    $hostOk = $ctx.Request.Headers['Host'] -match '^(localhost|127\.0\.0\.1)(:\d+)?$'
+    $metodeOk = $ctx.Request.HttpMethod -in @('GET', 'HEAD')
+    $relBersih = $path.Substring($root.Length).Replace('\', '/')
+    $terlarang = $relBersih -match '(^|/)(\.|_cadangan(/|$))' -or $relBersih -match '\.(ps1|bat|zip|md)$'
+    if ($hostOk -and $metodeOk -and -not $terlarang -and $path.StartsWith($root) -and (Test-Path -LiteralPath $path -PathType Leaf)) {
       $bytes = [IO.File]::ReadAllBytes($path)
       $type = $types[[IO.Path]::GetExtension($path).ToLower()]
       if (-not $type) { $type = 'application/octet-stream' }
       $ctx.Response.ContentType = $type
       $ctx.Response.Headers.Add('Cache-Control', 'no-cache')
+      $ctx.Response.Headers.Add('X-Content-Type-Options', 'nosniff')
+      $ctx.Response.Headers.Add('Referrer-Policy', 'no-referrer')
       $ctx.Response.ContentLength64 = $bytes.Length
       if ($ctx.Request.HttpMethod -ne 'HEAD') { $ctx.Response.OutputStream.Write($bytes, 0, $bytes.Length) }
     } else {
