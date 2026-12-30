@@ -188,14 +188,25 @@ function saveOnline(){
   if(ada.has('ID Proyek'))for(let i=rows.length-1;i>=0;i--)if(rows[i][0]!==''&&!ada.has(String(rows[i][0])))sh.deleteRow(i+1)}}
 function hydrate(){
  rowsOf('PortalJob').forEach(r=>{let o;try{o=JSON.parse(r[1])}catch(e){return}
-  const j=db.jobs.find(x=>x.id===r[0]);if(j)Object.assign(j,o);else db.jobs.push(Object.assign({id:r[0]},o))})}
+  if(!o||typeof o!=='object'||Array.isArray(o))return;
+  o=bersihJob(o);
+  const j=db.jobs.find(x=>x.id===r[0]);if(j)Object.assign(j,o);else db.jobs.push(Object.assign({id:r[0],address:'',log:[],agenda:[],attend:[],out:{}},o))})}
+/* data alur dari Sheet bisa rusak atau diubah pemilik pekerjaan: terima hanya bentuk yang dikenal agar tampilan admin tidak macet */
+function bersihJob(o){const k={...o};
+ ['log','agenda','attend','files'].forEach(a=>{if(k[a]!==undefined&&!Array.isArray(k[a]))k[a]=[]});
+ if(k.out!==undefined&&(!k.out||typeof k.out!=='object'||Array.isArray(k.out)))k.out={};
+ if(k.stage!==undefined&&!(Number.isInteger(k.stage)&&k.stage>=0&&k.stage<=STAGES.length))delete k.stage;
+ if(k.scheme!==undefined&&!SCHEMES[k.scheme])delete k.scheme;
+ ['id','v','q','company','product','complete'].forEach(x=>delete k[x]);return k}
+const schemeOf=r=>r.jenis==='BMP'?'bmp':r.jenis==='TKDN Jasa Industri'?'jasa':r.jenis==='TKDN Gabungan Barang dan Jasa'?'gabungan':'sendiri';
 let staffSig='';
+const aktifSel=x=>!(x===false||x===0||['false','0','tidak','no','nonaktif','off'].includes(String(x).trim().toLowerCase()));
 function buildStaff(){
- db.staff=rowsOf('Pengguna').map(r=>({id:String(r[0]).toLowerCase(),name:String(r[1]).trim(),m:yes(r[2]),v:yes(r[3]),q:yes(r[4]),hp:String(r[5]||'')}));
+ db.staff=rowsOf('Pengguna').map(r=>({id:String(r[0]).toLowerCase(),name:String(r[1]).trim(),m:yes(r[2]),v:yes(r[3]),q:yes(r[4]),hp:String(r[5]||''),off:!aktifSel(r[6])}));
  const sig=JSON.stringify(db.staff);if(sig===staffSig)return;staffSig=sig;
- GASSHEETS.replace('DataUser',[['username','password','nama','role','exp','email','hp'],...db.staff.map(p=>[p.id,'',p.name,p.m?'Admin':p.v?'Verifikator':'QC',p.v&&p.q?3:0,p.id,p.hp])])}
+ GASSHEETS.replace('DataUser',[['username','password','nama','role','exp','email','hp'],...db.staff.filter(p=>!p.off).map(p=>[p.id,'',p.name,p.m?'Admin':p.v?'Verifikator':'QC',p.v&&p.q?3:0,p.id,p.hp])])}
 function pengguna(p){const sh=sheetOf('Pengguna'),i=sh.getDataRange().getValues().findIndex(r=>String(r[0]).toLowerCase()===p.id);
- const v=[[p.id,p.name,!!p.m,!!p.v,!!p.q,p.hp||'',true]];if(i<0)sh.appendRow(v[0]);else sh.getRange(i+1,1,1,7).setValues(v);staffSig=''}
+ const v=[[p.id,p.name,!!p.m,!!p.v,!!p.q,p.hp||'',!p.off]];if(i<0)sh.appendRow(v[0]);else sh.getRange(i+1,1,1,7).setValues(v);staffSig=''}
 const myRoles=()=>{const m=meOn();return[m.m&&'Manajer',m.v&&'Verifikator',m.q&&'QC'].filter(Boolean)}
 let MON={};
 const JENIS={sendiri:'TKDN Barang',kerjasama:'TKDN Barang',jasa:'TKDN Jasa Industri',gabungan:'TKDN Gabungan Barang dan Jasa',bmp:'BMP'};
@@ -247,8 +258,8 @@ function sync(){
  const rows=GAS.getDataDashboard();MON=Object.fromEntries(rows.map(r=>[r.id,r]));
  db.jobs=rows.map(r=>{
   let j=db.jobs.find(x=>x.id===r.id);
-  if(!j){const scheme=r.jenis==='BMP'?'bmp':r.jenis==='TKDN Jasa Industri'?'jasa':r.jenis==='TKDN Gabungan Barang dan Jasa'?'gabungan':'sendiri';
-   j={id:r.id,address:'',scheme,idBerkas:r.id,stage:stageAwal(r),log:[],agenda:[],attend:[],out:{}}}
+  if(!j){j={id:r.id,address:'',scheme:schemeOf(r),idBerkas:r.id,stage:stageAwal(r),log:[],agenda:[],attend:[],out:{}}}
+  if(!SCHEMES[j.scheme])j.scheme=schemeOf(r);if(typeof j.stage!=='number')j.stage=stageAwal(r);if(!j.idBerkas)j.idBerkas=r.id;
   const v=staffId(r.verifikator),q=staffId(r.qcName);
   if(v){const p=db.staff.find(x=>x.id===v);if(!p.v&&!p.q)p.v=true}
   if(q)db.staff.find(x=>x.id===q).q=true;
@@ -303,7 +314,7 @@ const clash=(j,v,d)=>db.jobs.find(x=>x.id!==j.id&&x.v===v&&x.visit===d&&x.stage<
 /* ---------- navigasi ---------- */
 function nav(){
  const pages=[['dash','Monitoring'],['jobs','Pekerjaan'],['load','Kalender verlap'],['team','Tim dan data'+(ONLINE&&ui.role==='Manajer'&&TKDNSYNC.mohon?` <span class="badge">${TKDNSYNC.mohon}</span>`:'')]];
- const people=ONLINE?[]:ui.role==='Verifikator'?db.staff.filter(s=>s.v&&!s.ext):ui.role==='QC'?db.staff.filter(s=>s.q&&!s.ext):[];
+ const people=ONLINE?[]:ui.role==='Verifikator'?db.staff.filter(s=>s.v&&!s.ext&&!s.off):ui.role==='QC'?db.staff.filter(s=>s.q&&!s.ext&&!s.off):[];
  if(people.length&&!people.some(p=>p.id===ui.me))ui.me=people[0].id;
  $('#nav').innerHTML=`<div class="logos"><img src="apps/assets/logo-kemenperin.png" alt="Kementerian Perindustrian"><img src="apps/assets/logo-bbspjppi.png" alt="BBSPJPPI"></div><div class="brand">Sertifikasi TKDN<small>${ONLINE?'BBSPJPPI, data bersama (Google Sheet)':'BBSPJPPI, prototipe dengan data contoh'}</small></div>`+
  pages.map(([k,l])=>`<button data-go="${k}" ${ui.page===k||(k==='jobs'&&ui.page==='job')?'aria-current="page"':''}>${l}</button>`+(k==='dash'&&ui.page==='dash'?`<div class="sub">${MONTABS.filter(t=>!t[2]||t[2]===ui.role).map(([t,n])=>`<button data-tab="${t}" ${ui.tab===t?'aria-current="true"':''}>${n}</button>`).join('')}</div>`:'')).join('')+
@@ -331,7 +342,7 @@ function loadPage(){
  const days=[];let d=date(today());d.setDate(d.getDate()-((d.getDay()+6)%7));
  for(let i=0;i<21;i++){days.push(new Date(d));d.setDate(d.getDate()+1)}
  return head('Kalender verlap','Kunjungan lapangan selama tiga minggu. Merah berarti jadwal bentrok. Abu-abu akhir pekan, merah muda tanggal merah (arahkan kursor untuk nama hari liburnya).')+
- `<div class="panel scroll"><table class="cal"><tr><th>Verifikator</th>${days.map(x=>`<th class="${holi(x)?'hol':isWork(x)?'':'we'}"${holi(x)?` title="${esc(holiName(x))}"`:''}>${x.getDate()}<br>${x.toLocaleDateString('id-ID',{month:'short'})}</th>`).join('')}</tr>${db.staff.filter(s=>s.v&&!s.ext).map(s=>`<tr><td>${esc(s.name)}</td>${days.map(x=>{const hit=db.jobs.filter(j=>j.v===s.id&&j.visit===iso(x));return hit.length?`<td class="${hit.length>1?'clash':'busy'}" data-job="${hit[0].id}" title="${esc(hit.map(h=>h.company).join(', '))}">${hit.length}</td>`:`<td class="${holi(x)?'hol':isWork(x)?'':'we'}"${holi(x)?` title="${esc(holiName(x))}"`:''}></td>`}).join('')}</tr>`).join('')}</table></div>`;
+ `<div class="panel scroll"><table class="cal"><tr><th>Verifikator</th>${days.map(x=>`<th class="${holi(x)?'hol':isWork(x)?'':'we'}"${holi(x)?` title="${esc(holiName(x))}"`:''}>${x.getDate()}<br>${x.toLocaleDateString('id-ID',{month:'short'})}</th>`).join('')}</tr>${db.staff.filter(s=>s.v&&!s.ext&&!s.off).map(s=>`<tr><td>${esc(s.name)}</td>${days.map(x=>{const hit=db.jobs.filter(j=>j.v===s.id&&j.visit===iso(x));return hit.length?`<td class="${hit.length>1?'clash':'busy'}" data-job="${hit[0].id}" title="${esc(hit.map(h=>h.company).join(', '))}">${hit.length}</td>`:`<td class="${holi(x)?'hol':isWork(x)?'':'we'}"${holi(x)?` title="${esc(holiName(x))}"`:''}></td>`}).join('')}</tr>`).join('')}</table></div>`;
 }
 const LS=k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}};
 function teamPage(){
@@ -444,9 +455,29 @@ async function nbaAksi(a,t){
 async function putuskan(email,setuju){
  try{await TKDNSYNC.call('putuskan',{email,setuju});toast(setuju?'Akses disetujui. Pengguna dapat masuk.':'Permohonan ditolak.');await TKDNSYNC.refresh();render()}
  catch(e){toast(e.message)}}
+function jobAktifOrang(id){return active().filter(j=>j.v===id||j.q===id)}
+function pindahPanel(){
+ const aktif=db.staff.filter(s=>!s.ext&&!s.off);
+ const orang=aktif.filter(s=>s.id!==ui.me).map(s=>`<option value="${esc(s.id)}">${esc(s.name)} (${jobAktifOrang(s.id).length} pekerjaan aktif)</option>`).join('');
+ const ganti=aktif.filter(s=>s.v||s.q).map(s=>`<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('');
+ return `<form class="panel" id="pindah"><h2>Pindah tugas atau nonaktifkan pengguna</h2><p>Pengguna yang dinonaktifkan tidak bisa masuk lagi dan hilang dari pilihan penugasan. Namanya tetap tertulis di riwayat pekerjaan yang sudah berjalan. Pekerjaan aktifnya bisa dialihkan ke orang lain sekaligus. Bisa diaktifkan kembali dari tabel di atas.</p>
+ <div class="grid"><label>Pengguna<select name="orang" required><option value="">Pilih pengguna</option>${orang}</select></label><label>Alihkan pekerjaan aktifnya ke<select name="ganti"><option value="">(tidak dialihkan)</option>${ganti}</select></label></div>
+ <div class="actions"><button class="btn danger">Nonaktifkan pengguna</button></div></form>`}
+function pindahJalan(d){
+ const p=db.staff.find(x=>x.id===d.orang);if(!p||p.ext)return toast('Pilih pengguna.');
+ if(p.id===ui.me)return toast('Akun sendiri tidak bisa dinonaktifkan.');
+ const jobs=jobAktifOrang(p.id),g=d.ganti?db.staff.find(x=>x.id===d.ganti):null;
+ if(jobs.length&&!g)return toast('Masih ada '+jobs.length+' pekerjaan aktif. Pilih orang yang menerima pekerjaan itu.');
+ if(g){if(g.id===p.id||g.off)return toast('Penerima tidak valid.');
+  const salah=jobs.filter(j=>(j.v===p.id&&!g.v)||(j.q===p.id&&!g.q)||(j.v===p.id&&j.q===g.id)||(j.q===p.id&&j.v===g.id));
+  if(salah.length)return toast(g.name+' tidak bisa menerima '+salah.length+' pekerjaan (peran tidak sesuai, atau sama dengan verifikator/QC pekerjaan itu).')}
+ if(!confirm('Nonaktifkan '+p.name+(jobs.length?' dan alihkan '+jobs.length+' pekerjaan aktif ke '+g.name:'')+'?'))return;
+ jobs.forEach(j=>{if(j.v===p.id){setCell(j.id,10,g.name);j.v=g.id}if(j.q===p.id){setCell(j.id,11,g.name);j.q=g.id}log(j,'Dialihkan dari '+p.name+' ke '+g.name+' (pindah tugas)')});
+ p.off=true;pengguna(p);sync();save();render();toast(p.name+' dinonaktifkan'+(jobs.length?', '+jobs.length+' pekerjaan dialihkan.':'.'))}
 function teamOnline(man){
  return head('Tim dan data','Pengguna harus didaftarkan dengan email Google. Hanya admin yang dapat mengubah daftar ini.')+
- `<div class="panel"><div class="scroll"><table><tr><th>Email</th><th>Nama</th><th>Admin</th><th>Verifikator</th><th>QC</th></tr>${db.staff.map(s=>`<tr><td>${esc(s.id)}</td><td><input aria-label="Nama" data-staff="${esc(s.id)}" data-k="name" value="${esc(s.name)}" ${man?'':'disabled'}></td>${['m','v','q'].map(k=>`<td><input type="checkbox" aria-label="${k}" data-staff="${esc(s.id)}" data-k="${k}" ${s[k]?'checked':''} ${man?'':'disabled'}></td>`).join('')}</tr>`).join('')}</table></div></div>
+ `<div class="panel"><div class="scroll"><table><tr><th>Email</th><th>Nama</th><th>Admin</th><th>Verifikator</th><th>QC</th><th>Status</th></tr>${db.staff.filter(s=>!s.ext).map(s=>`<tr${s.off?' style="opacity:.6"':''}><td>${esc(s.id)}</td><td><input aria-label="Nama" data-staff="${esc(s.id)}" data-k="name" value="${esc(s.name)}" ${man?'':'disabled'}></td>${['m','v','q'].map(k=>`<td><input type="checkbox" aria-label="${k}" data-staff="${esc(s.id)}" data-k="${k}" ${s[k]?'checked':''} ${man&&!s.off?'':'disabled'}></td>`).join('')}<td>${s.off?`Nonaktif${man?` <button class="btn sm alt" data-act="staff-on" data-id="${esc(s.id)}">Aktifkan</button>`:''}`:'Aktif'}</td></tr>`).join('')}</table></div></div>
+ ${man?pindahPanel():''}
  ${man?`<div class="panel" id="mohon"><h2>Permohonan akses</h2><p>Memuat...</p></div><form class="panel" id="newstaff"><h2>Tambah pengguna</h2><div class="grid"><label>Email Google<input name="email" type="email" required></label><label>Nama lengkap<input name="name" required></label></div><div class="actions"><button class="btn">Tambah sebagai verifikator</button></div><p>Peran dapat diubah di tabel setelah ditambahkan.</p></form>
  <div class="panel" id="nba"><h2>Penomoran BA otomatis</h2><p>Memuat...</p></div>${regPanel()}${impPanel()}`:''}
  <div class="panel"><h2>Data bersama</h2><p>Data pekerjaan dan monitoring tersimpan di Google Sheet dan terlihat oleh semua pengguna. Isian BA, LHV, dan QC di layar pembuatnya masih tersimpan di peramban masing-masing.</p></div>`}
@@ -517,9 +548,9 @@ function finish(){
 }
 
 function stageForm(j,i){
- if(i===0)return `<p>Pilih berdasarkan beban saat ini. Urutan teratas paling longgar.</p><div class="form"><label>Verifikator<select name="v" required><option value="">Pilih verifikator</option>${db.staff.filter(s=>s.v&&!s.ext).sort((a,b)=>load(a.id)-load(b.id)).map(s=>opt(s.id,`${s.name} (${load(s.id)} pekerjaan aktif)`,j.v)).join('')}</select></label></div>`;
+ if(i===0)return `<p>Pilih berdasarkan beban saat ini. Urutan teratas paling longgar.</p><div class="form"><label>Verifikator<select name="v" required><option value="">Pilih verifikator</option>${db.staff.filter(s=>s.v&&!s.ext&&!s.off).sort((a,b)=>load(a.id)-load(b.id)).map(s=>opt(s.id,`${s.name} (${load(s.id)} pekerjaan aktif)`,j.v)).join('')}</select></label></div>`;
  if(i===1)return `<div class="form">${inp('Tanggal verifikasi lapangan','visit',j.visit||addWork(today(),2),'date','required')}${inp('Catatan untuk verifikator','visitNote',j.visitNote||'')}</div>`;
- if(i===2)return `<div class="form"><label>Petugas QC (tidak boleh sama dengan verifikator)<select name="q" required><option value="">Pilih QC</option>${db.staff.filter(s=>s.q&&!s.ext&&s.id!==j.v).map(s=>opt(s.id,s.name,j.q)).join('')}</select></label></div>`;
+ if(i===2)return `<div class="form"><label>Petugas QC (tidak boleh sama dengan verifikator)<select name="q" required><option value="">Pilih QC</option>${db.staff.filter(s=>s.q&&!s.ext&&!s.off&&s.id!==j.v).map(s=>opt(s.id,s.name,j.q)).join('')}</select></label></div>`;
  if(i===3)return `<p>Kunjungan ${fmt(j.visit)} di ${esc(j.address)}.</p>${rows('agenda',AG,j.agenda.length?j.agenda:[{time:'09:00',act:'Pertemuan pembukaan',pic:'Verifikator'}])}`;
  return `<p>Isi peserta yang hadir. Peserta pertama yang instansinya sama dengan nama perusahaan menjadi perwakilan di berita acara.</p>${rows('attend',AT,j.attend.length?j.attend:[{name:person(j.v),org:'BBSPJPPI',role:'Verifikator'},{name:'',org:j.company,role:''}])}`;
 }
@@ -610,6 +641,7 @@ document.addEventListener('click',e=>{
  if(a==='finish')finish();
  if(a==='return'){const j=job(),n=$('#qcnote').value.trim();if(!n)return toast('Tulis catatan QC agar verifikator tahu yang harus diperbaiki.');if(lock(j))return toast(lock(j));advance(j,'Revisi LHV',{keterangan:n});j.qcNote=n;j.returned=n;j.stage=6;ui.sel=6;log(j,'LHV dikembalikan: '+n);save();render();toast('LHV dikembalikan ke verifikator.')}
  if(a==='logout')return TKDNSYNC.logout();
+ if(a==='staff-on'){const p=db.staff.find(x=>x.id===t.dataset.id);if(p){p.off=false;pengguna(p);save();render();toast(p.name+' diaktifkan kembali.')}return}
  if(a==='arsip'){ui.arsip=!ui.arsip;return render()}
  if(a==='imp-batal'){IMP={};return render()}
  if(a==='imp-jalan')return impJalan();
@@ -624,6 +656,7 @@ document.addEventListener('click',e=>{
  if(a==='export'){const x=document.createElement('a');x.href=URL.createObjectURL(new Blob([JSON.stringify(db,null,2)],{type:'application/json'}));x.download='data-prototipe-tkdn.json';x.click()}
 });
 document.addEventListener('submit',e=>{e.preventDefault();
+ if(e.target.id==='pindah'){if(ui.role!=='Manajer')return toast('Hanya admin.');return pindahJalan(Object.fromEntries(new FormData(e.target)))}
  if(e.target.id==='newreg'){if(ui.role!=='Manajer')return toast('Hanya admin yang dapat mengatur regulasi.');const c=regCek(new FormData(e.target).get('reg'));if(c.err)return toast(c.err);const sh=regSheet();if(!sh)return toast('Data regulasi belum siap. Muat ulang portal.');const no=Math.max(0,...regRows().map(x=>+x.no||0))+1;sh.appendRow([no,c.nama]);toast('Regulasi ditambahkan.');return render()}
  if(e.target.id==='newstaff'){const d=Object.fromEntries(new FormData(e.target)),id=d.email.trim().toLowerCase();if(db.staff.some(x=>x.id===id||x.name===d.name.trim()))return toast('Email atau nama sudah terdaftar.');pengguna({id,name:d.name.trim(),m:false,v:true,q:false});render();return toast('Pengguna ditambahkan.')}
  if(e.target.getAttribute('id')==='stage')submitStage(e.target);

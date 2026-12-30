@@ -311,7 +311,7 @@ function pushInti_(user, ops, kabar) {
         }
         const alasan = izin_(user, op, lama);
         if (alasan) throw new Error(alasan);
-        if (op.s === 'Pengguna' && !op.d) cekNamaUnik_(baris, op);
+        if (op.s === 'Pengguna') cekPengguna_(user, baris, op, lama);
         const q = ++qTerakhir;
         if (op.d) tulisBaris_(op.s, ada, null, q, op.r);
         else tulisBaris_(op.s, ada, op.v, q, op.r);
@@ -328,6 +328,22 @@ function pushInti_(user, ops, kabar) {
     // nomor urut disimpan SETELAH baris tertulis, supaya pull yang berjalan bersamaan tidak melewatkan baris
     try { prop.setProperty('SEQ', String(Math.max(qTerakhir, Number(prop.getProperty('SEQ') || 0)))); } catch (e) { console.error('Gagal simpan SEQ: ' + e); }
     lock.releaseLock();
+  }
+}
+
+/* pengaman daftar pengguna: akun sendiri tidak bisa dihapus/dinonaktifkan, dan harus tersisa satu admin aktif */
+function cekPengguna_(user, baris, op, lama) {
+  const emailLama = lama ? String(lama[0]).toLowerCase() : '';
+  if (op.d) {
+    if (emailLama === user.email) throw new Error('Akun sendiri tidak bisa dihapus.');
+    return;
+  }
+  cekNamaUnik_(baris, op);
+  const adminAktif = function (v) { return v && (v[2] === true || String(v[2]).toLowerCase() === 'true') && aktif_(v[6]); };
+  if (String(op.v[0]).toLowerCase() === user.email && !aktif_(op.v[6])) throw new Error('Akun sendiri tidak bisa dinonaktifkan.');
+  if (lama && adminAktif(lama) && !adminAktif(op.v)) {
+    const lain = baris.filter(function (r) { return r.rid !== op.r && !r.del && adminAktif(r.v); }).length;
+    if (!lain) throw new Error('Harus tersisa minimal satu admin aktif.');
   }
 }
 

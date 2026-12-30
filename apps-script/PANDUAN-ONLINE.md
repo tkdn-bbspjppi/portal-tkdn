@@ -135,3 +135,16 @@ Hal yang perlu diketahui:
 - Proyek yang masih berjalan dibuka di tahap yang sesuai dengan statusnya di monitoring. Isian BA, LHV, dan QC dari aplikasi lama tidak ikut, karena tersimpan di peramban pembuatnya.
 - Setelah selesai, hapus berkas Excel itu dari komputer yang tidak perlu, terutama karena memuat data kontak dan kata sandi lama.
 
+## Pengguna yang pindah tugas
+
+Di **Tim dan data**, panel **Pindah tugas atau nonaktifkan pengguna** (khusus Admin):
+1. Pilih pengguna. Jumlah pekerjaan aktifnya ditampilkan di samping namanya.
+2. Bila masih punya pekerjaan aktif, pilih orang yang menerimanya. Penerima harus punya peran yang sesuai dan tidak boleh sama dengan verifikator atau QC pekerjaan itu. Penerima mendapat email penugasan seperti biasa.
+3. Klik **Nonaktifkan pengguna**. Ia tidak bisa masuk lagi, hilang dari pilihan penugasan, dan dari daftar beban verifikator.
+
+Pekerjaan yang sudah selesai atau ditolak tetap tertulis atas namanya sebagai riwayat. Pengguna nonaktif bisa diaktifkan kembali dengan tombol **Aktifkan** di tabel pengguna. Akun sendiri dan admin aktif terakhir tidak bisa dinonaktifkan (dicek juga di server).
+
+## Filter tahun di monitoring
+
+Panel filter di dasbor punya pilihan **Tahun**. Daftar tahunnya dibaca dari data (menurut dasar rentang: tanggal masuk atau tanggal selesai), jadi tahun baru muncul otomatis saat ada proyek di tahun itu. Memilih tahun mengisi rentang tanggal 1 Januari sampai 31 Desember, dan semua kartu, grafik, tabel, dan jumlah perusahaan dilayani mengikuti.
+

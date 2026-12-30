@@ -29,7 +29,24 @@
     return (!st.dari || t >= st.dari) && (!st.sampai || t <= st.sampai);
   }
 
+  /* daftar tahun diambil dari data lengkap menurut dasar rentang yang dipilih */
+  let tahunTanda = '';
+  function isiTahun() {
+    const sel = document.getElementById('rgTahun');
+    if (!sel || typeof DATA === 'undefined') return;
+    const th = new Set();
+    (DATA || []).forEach(r => { const t = tanggalRow(r); if (t) th.add(t.slice(0, 4)); });
+    th.add(String(new Date().getFullYear()));
+    const daftar = [...th].sort().reverse(), tanda = st.basis + daftar.join(',');
+    if (tanda === tahunTanda) return;
+    tahunTanda = tanda;
+    const pilih = sel.value;
+    sel.innerHTML = '<option value="">Semua tahun</option>' + daftar.map(y => '<option value="' + y + '">' + y + '</option>').join('');
+    sel.value = daftar.includes(pilih) ? pilih : '';
+  }
+
   function ringkas(totalSemua) {
+    isiTahun();
     const box = document.getElementById('rgStat');
     if (!box) return;
     const data = (typeof FILT !== 'undefined' && FILT) || [];
@@ -71,6 +88,7 @@
     p.innerHTML = '<div class="card-body p-3">' +
       '<div class="d-flex flex-wrap align-items-end gap-3 mb-3">' +
       '<div><label for="rgBasis">Rentang berdasarkan</label><select id="rgBasis" class="form-select form-select-sm"><option value="masuk">Tanggal masuk (berkas dari perusahaan)</option><option value="selesai">Tanggal selesai (sertifikat terbit)</option></select></div>' +
+      '<div><label for="rgTahun">Tahun</label><select id="rgTahun" class="form-select form-select-sm"><option value="">Semua tahun</option></select></div>' +
       '<div><label for="rgDari">Dari tanggal</label><input id="rgDari" type="date" class="form-control form-control-sm"></div>' +
       '<div><label for="rgSampai">Sampai tanggal</label><input id="rgSampai" type="date" class="form-control form-control-sm"></div>' +
       '<div class="btn-group btn-group-sm" role="group" aria-label="Pilihan cepat"><button type="button" class="btn btn-outline-secondary" data-rg="bulan">Bulan ini</button><button type="button" class="btn btn-outline-secondary" data-rg="tahun">Tahun ini</button><button type="button" class="btn btn-outline-secondary" data-rg="semua">Semua</button></div>' +
@@ -84,10 +102,13 @@
       const ps = document.getElementById('rgPesan');
       if (st.dari && st.sampai && st.dari > st.sampai) { ps.textContent = 'Tanggal awal tidak boleh setelah tanggal akhir.'; return; }
       ps.textContent = '';
+      const y = st.dari.slice(0, 4);
+      document.getElementById('rgTahun').value = (st.dari === y + '-01-01' && st.sampai === y + '-12-31') ? y : '';
       terapkan();
     };
     const isi = (d, s) => { document.getElementById('rgDari').value = d; document.getElementById('rgSampai').value = s; baca(); };
     ['rgBasis', 'rgDari', 'rgSampai'].forEach(id => document.getElementById(id).addEventListener('change', baca));
+    document.getElementById('rgTahun').addEventListener('change', e => { const y = e.target.value; isi(y ? y + '-01-01' : '', y ? y + '-12-31' : ''); });
     p.addEventListener('click', e => {
       const b = e.target.closest('[data-rg]');
       if (!b) return;
