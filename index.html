@@ -474,6 +474,26 @@ function pindahJalan(d){
  if(!confirm('Nonaktifkan '+p.name+(jobs.length?' dan alihkan '+jobs.length+' pekerjaan aktif ke '+g.name:'')+'?'))return;
  jobs.forEach(j=>{if(j.v===p.id){setCell(j.id,10,g.name);j.v=g.id}if(j.q===p.id){setCell(j.id,11,g.name);j.q=g.id}log(j,'Dialihkan dari '+p.name+' ke '+g.name+' (pindah tugas)')});
  p.off=true;pengguna(p);sync();save();render();toast(p.name+' dinonaktifkan'+(jobs.length?', '+jobs.length+' pekerjaan dialihkan.':'.'))}
+function editPanel(j){
+ const m=MON[j.id];if(ui.role!=='Manajer'||!m)return '';
+ const jn=m.jenis||'',barang=jn==='TKDN Barang',jasa=/^TKDN Jasa/.test(jn),gab=jn==='TKDN Gabungan Barang dan Jasa';
+ if(!barang&&!jasa&&!gab)return '';
+ const v=x=>x&&x!=='undefined'?x:'';
+ return `<details class="panel"${v(m.produk)?'':' open'}><summary><b>Ubah data proyek</b> <small>(admin)</small></summary><form id="editproyek" class="form" style="margin-top:12px">`
+  +(jasa?`<label>Jenis jasa<select name="jenisJasa"><option value="Industri"${jn==='TKDN Jasa Lainnya'?'':' selected'}>Jasa Industri</option><option value="Lainnya"${jn==='TKDN Jasa Lainnya'?' selected':''}>Jasa Lainnya</option></select></label>`:'')
+  +inp(barang?'Jenis produk':'Nama proyek','produk',v(m.produk),'text',barang?'':'required')
+  +(barang?inp('Tipe produk','tipe',v(m.tipe))+inp('Kode HS','kodeHS',v(m.kodeHS)):'')
+  +inp('KBLI','kbli',v(m.kbli))
+  +`<div class="wide"><button class="btn">Simpan perubahan</button></div></form></details>`}
+function simpanEditProyek(d){
+ const j=job(),m=MON[j.id];if(ui.role!=='Manajer'||!m)return;
+ const t=x=>String(x||'').replace(/^[=+\-@\t\r\s]+/,'').replace(/[\u0000-\u001f]/g,' ').trim().slice(0,200);
+ const jn=m.jenis,barang=jn==='TKDN Barang',jasa=/^TKDN Jasa/.test(jn);
+ const produk=t(d.produk);if(!barang&&!produk){toast('Nama proyek wajib diisi.');return}
+ setCell(j.id,5,produk);setCell(j.id,7,t(d.kbli));
+ if(barang){setCell(j.id,6,t(d.tipe));setCell(j.id,8,t(d.kodeHS))}
+ if(jasa)setCell(j.id,2,d.jenisJasa==='Lainnya'?'TKDN Jasa Lainnya':'TKDN Jasa Industri');
+ log(j,'Data proyek diubah oleh admin');sync();save();render();toast('Data proyek disimpan.')}
 function teamOnline(man){
  return head('Tim dan data','Pengguna harus didaftarkan dengan email Google. Hanya admin yang dapat mengubah daftar ini.')+
  `<div class="panel"><div class="scroll"><table><tr><th>Email</th><th>Nama</th><th>Admin</th><th>Verifikator</th><th>QC</th><th>Status</th></tr>${db.staff.filter(s=>!s.ext).map(s=>`<tr${s.off?' style="opacity:.6"':''}><td>${esc(s.id)}</td><td><input aria-label="Nama" data-staff="${esc(s.id)}" data-k="name" value="${esc(s.name)}" ${man?'':'disabled'}></td>${['m','v','q'].map(k=>`<td><input type="checkbox" aria-label="${k}" data-staff="${esc(s.id)}" data-k="${k}" ${s[k]?'checked':''} ${man&&!s.off?'':'disabled'}></td>`).join('')}<td>${s.off?`Nonaktif${man?` <button class="btn sm alt" data-act="staff-on" data-id="${esc(s.id)}">Aktifkan</button>`:''}`:'Aktif'}</td></tr>`).join('')}</table></div></div>
@@ -580,7 +600,7 @@ function jobPage(){
  const detail=!j.address&&(ui.role==='Manajer'||j.v===ui.me)?`<div class="panel"><h2>Lengkapi alamat pabrik</h2><p>Data perusahaan, produk, dan jenis evaluasi sudah diambil dari Monitoring (Input proyek). Alamat pabrik dibutuhkan untuk agenda, BA, dan LHV.</p><form id="detail" class="form">${inp('Alamat pabrik','address','','text','required')}${inp('ID berkas (kosongkan jika sama dengan ID proyek)','idBerkas',j.idBerkas&&j.idBerkas!==j.id?j.idBerkas:'')}<div class="wide"><button class="btn">Simpan alamat</button></div></form></div>`:'';
  return head(esc(j.company),`${esc(j.id)}, ID berkas ${esc(j.idBerkas)}, ${esc(j.scheme==='jasa'&&MON[j.id]?.jenis||SCHEMES[j.scheme][0])}, ${esc(j.product)}. Status monitoring: ${esc(MON[j.id]?.tahapan||'-')}`,`<div>${slaTag(j)}</div>`)+
  `<nav class="rail" aria-label="Tahapan">${STAGES.map((s,n)=>`<button data-stage="${n}" class="${n<j.stage?'done':n===j.stage?'now':''} ${n===i?'sel':''}"><b>${n<j.stage?'✓':n+1}</b>${s[0]}</button>`).join('')}</nav>
- ${j.returned?`<div class="note bad">Dikembalikan QC: ${esc(j.returned)}</div>`:''}${detail}
+ ${j.returned?`<div class="note bad">Dikembalikan QC: ${esc(j.returned)}</div>`:''}${detail}${editPanel(j)}
  ${MON[j.id]?.jedaAktif?pausePanel(j):''}
  <div class="panel"><h2>${name}</h2>${why?`<div class="note">${why}</div>`:''}
  ${APPS[i]?appStage(j,i,can):`<form id="stage"><fieldset ${can?'':'disabled'}>${i<=j.stage||j.stage>=DONE?stageForm(j,i):'<p>Belum ada isian.</p>'}
@@ -662,6 +682,7 @@ document.addEventListener('submit',e=>{e.preventDefault();
  if(e.target.getAttribute('id')==='stage')submitStage(e.target);
  if(e.target.id==='pause')submitPause(e.target,true);
  if(e.target.id==='resume')submitPause(e.target,false);
+ if(e.target.getAttribute('id')==='editproyek'){simpanEditProyek(Object.fromEntries(new FormData(e.target)));return}
  if(e.target.getAttribute('id')==='detail'){const d=Object.fromEntries(new FormData(e.target)),j=job();j.address=d.address.trim();j.idBerkas=d.idBerkas.trim()||j.id;log(j,'Alamat pabrik dilengkapi');save();render();toast('Alamat disimpan.')}
 });
 const kb=n=>n>1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' KB';

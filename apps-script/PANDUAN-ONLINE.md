@@ -165,3 +165,7 @@ Formulir **Monitoring > Input proyek** menyesuaikan isiannya dengan Jenis:
 - Jenis jasa ikut tersimpan di kolom **Jenis_TKDN** sebagai `TKDN Jasa Industri` atau `TKDN Jasa Lainnya`.
 - Isian yang tidak berlaku dikosongkan saat jenis diganti, sehingga tidak ikut tersimpan.
 - Pengaturan ada di `apps/theme/input-proyek.js`. Berkas `index.html` dan `Code.gs` monitoring tidak diubah untuk fitur ini.
+
+### Mengubah data proyek yang sudah tersimpan
+
+Admin membuka **Pekerjaan**, memilih proyek, lalu memakai panel **Ubah data proyek**. Isiannya mengikuti jenis: Barang (Jenis produk, Tipe produk, Kode HS, KBLI), Jasa (Jenis jasa, Nama proyek, KBLI), Gabungan (Nama proyek, KBLI). Panel terbuka otomatis bila produk masih kosong. Proyek selesai atau ditolak ada di balik tombol "Tampilkan pekerjaan selesai dan ditolak". Jangan mengubah barisnya langsung di Google Sheet.
