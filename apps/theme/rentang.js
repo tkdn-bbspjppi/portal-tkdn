@@ -120,7 +120,40 @@
     ringkas(0);
   }
 
+  /* Download CSV: tambah pilihan Tahun di dialog, dan isi awal rentang dari filter dasbor bila aktif */
+  function pasangTahunCSV() {
+    let n = 0;
+    const t = setInterval(() => {
+      const mulai = document.getElementById('swal-start'), akhir = document.getElementById('swal-end'), jenis = document.getElementById('swal-date-type');
+      if (mulai && akhir && jenis && !document.getElementById('swal-tahun')) {
+        clearInterval(t);
+        const label = mulai.closest('.row') && mulai.closest('.row').previousElementSibling;
+        if (!label) return;
+        const kotak = document.createElement('div');
+        kotak.innerHTML = '<label class="small fw-bold" for="swal-tahun">Tahun (pilihan cepat)</label><select id="swal-tahun" class="form-select mt-1 mb-3"></select>';
+        label.before(kotak);
+        const sel = kotak.querySelector('select');
+        const isiOpsi = () => {
+          const th = new Set();
+          ((typeof DATA !== 'undefined' && DATA) || []).forEach(r => { const v = ymd(r[jenis.value]); if (v) th.add(v.slice(0, 4)); });
+          const daftar = [...th].sort().reverse();
+          sel.innerHTML = '<option value="">Isi tanggal sendiri</option>' + daftar.map(y => '<option value="' + y + '">' + y + '</option>').join('');
+          const y = mulai.value.slice(0, 4);
+          sel.value = (mulai.value === y + '-01-01' && akhir.value === y + '-12-31' && daftar.includes(y)) ? y : '';
+        };
+        if (aktif() && st.dari && st.sampai) { jenis.value = st.basis === 'selesai' ? 'tglSertif' : 'tglMasuk'; mulai.value = st.dari; akhir.value = st.sampai; }
+        isiOpsi();
+        sel.addEventListener('change', () => { if (sel.value) { mulai.value = sel.value + '-01-01'; akhir.value = sel.value + '-12-31'; } });
+        jenis.addEventListener('change', isiOpsi);
+        [mulai, akhir].forEach(el => el.addEventListener('change', isiOpsi));
+      }
+      if (++n > 60) clearInterval(t);
+    }, 50);
+  }
+
   addEventListener('DOMContentLoaded', () => {
+    const asliCSV = window.downloadCSV;
+    if (typeof asliCSV === 'function') window.downloadCSV = function () { const r = asliCSV.apply(this, arguments); pasangTahunCSV(); return r; };
     pasangPanel();
     const asli = window.filterData;
     if (typeof asli !== 'function') return;

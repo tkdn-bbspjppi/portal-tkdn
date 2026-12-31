@@ -148,3 +148,5 @@ Pekerjaan yang sudah selesai atau ditolak tetap tertulis atas namanya sebagai ri
 
 Panel filter di dasbor punya pilihan **Tahun**. Daftar tahunnya dibaca dari data (menurut dasar rentang: tanggal masuk atau tanggal selesai), jadi tahun baru muncul otomatis saat ada proyek di tahun itu. Memilih tahun mengisi rentang tanggal 1 Januari sampai 31 Desember, dan semua kartu, grafik, tabel, dan jumlah perusahaan dilayani mengikuti.
 
+Pilihan tahun juga ada di dialog **Download CSV** (mengisi rentang 1 Januari sampai 31 Desember sesuai dasar tanggal yang dipilih). Bila filter dasbor sedang aktif, dialog CSV langsung terisi dengan rentang yang sama. Menu **Beban verifikator** sudah punya pilihan tahun sendiri untuk jumlah pekerjaan selesai, sedangkan pekerjaan aktif selalu ditampilkan apa adanya.
+
