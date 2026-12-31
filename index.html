@@ -198,7 +198,7 @@ function bersihJob(o){const k={...o};
  if(k.stage!==undefined&&!(Number.isInteger(k.stage)&&k.stage>=0&&k.stage<=STAGES.length))delete k.stage;
  if(k.scheme!==undefined&&!SCHEMES[k.scheme])delete k.scheme;
  ['id','v','q','company','product','complete'].forEach(x=>delete k[x]);return k}
-const schemeOf=r=>r.jenis==='BMP'?'bmp':r.jenis==='TKDN Jasa Industri'?'jasa':r.jenis==='TKDN Gabungan Barang dan Jasa'?'gabungan':'sendiri';
+const schemeOf=r=>r.jenis==='BMP'?'bmp':/^TKDN Jasa/.test(r.jenis)?'jasa':r.jenis==='TKDN Gabungan Barang dan Jasa'?'gabungan':'sendiri';
 let staffSig='';
 const aktifSel=x=>!(x===false||x===0||['false','0','tidak','no','nonaktif','off'].includes(String(x).trim().toLowerCase()));
 function buildStaff(){
@@ -578,7 +578,7 @@ function jobPage(){
  if(!why&&!can){if(j.stage>=DONE)why='Tahapan portal sudah selesai. Kirim P4DN dan sertifikat dicatat di Monitoring.';else if(i>j.stage)why=`Tahap ini terbuka setelah "${STAGES[j.stage][0]}" selesai.`;else why=`Diisi oleh ${RL(role)}${role==='Verifikator'?' ('+esc(person(j.v))+')':role==='QC'?' ('+esc(person(j.q))+')':''}. Ganti pilihan "Masuk sebagai" untuk mencoba.`}
  const hasDoc=[3,4].includes(i)&&j.stage>i;
  const detail=!j.address&&(ui.role==='Manajer'||j.v===ui.me)?`<div class="panel"><h2>Lengkapi alamat pabrik</h2><p>Data perusahaan, produk, dan jenis evaluasi sudah diambil dari Monitoring (Input proyek). Alamat pabrik dibutuhkan untuk agenda, BA, dan LHV.</p><form id="detail" class="form">${inp('Alamat pabrik','address','','text','required')}${inp('ID berkas (kosongkan jika sama dengan ID proyek)','idBerkas',j.idBerkas&&j.idBerkas!==j.id?j.idBerkas:'')}<div class="wide"><button class="btn">Simpan alamat</button></div></form></div>`:'';
- return head(esc(j.company),`${esc(j.id)}, ID berkas ${esc(j.idBerkas)}, ${SCHEMES[j.scheme][0]}, ${esc(j.product)}. Status monitoring: ${esc(MON[j.id]?.tahapan||'-')}`,`<div>${slaTag(j)}</div>`)+
+ return head(esc(j.company),`${esc(j.id)}, ID berkas ${esc(j.idBerkas)}, ${esc(j.scheme==='jasa'&&MON[j.id]?.jenis||SCHEMES[j.scheme][0])}, ${esc(j.product)}. Status monitoring: ${esc(MON[j.id]?.tahapan||'-')}`,`<div>${slaTag(j)}</div>`)+
  `<nav class="rail" aria-label="Tahapan">${STAGES.map((s,n)=>`<button data-stage="${n}" class="${n<j.stage?'done':n===j.stage?'now':''} ${n===i?'sel':''}"><b>${n<j.stage?'✓':n+1}</b>${s[0]}</button>`).join('')}</nav>
  ${j.returned?`<div class="note bad">Dikembalikan QC: ${esc(j.returned)}</div>`:''}${detail}
  ${MON[j.id]?.jedaAktif?pausePanel(j):''}

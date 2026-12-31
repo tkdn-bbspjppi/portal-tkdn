@@ -150,3 +150,18 @@ Panel filter di dasbor punya pilihan **Tahun**. Daftar tahunnya dibaca dari data
 
 Pilihan tahun juga ada di dialog **Download CSV** (mengisi rentang 1 Januari sampai 31 Desember sesuai dasar tanggal yang dipilih). Bila filter dasbor sedang aktif, dialog CSV langsung terisi dengan rentang yang sama. Menu **Beban verifikator** sudah punya pilihan tahun sendiri untuk jumlah pekerjaan selesai, sedangkan pekerjaan aktif selalu ditampilkan apa adanya.
 
+## Isian Input proyek menurut jenis pekerjaan
+
+Formulir **Monitoring > Input proyek** menyesuaikan isiannya dengan Jenis:
+
+| Jenis | Isian tambahan |
+|---|---|
+| TKDN Barang | Jenis Produk, Tipe Produk, Kode HS |
+| TKDN Jasa | Jenis Jasa (Jasa Industri atau Jasa Lainnya) dan Nama Proyek |
+| TKDN Gabungan Barang dan Jasa | Nama Proyek |
+| TKDN Barang + Brainware, Brainware, BMP | tidak ada |
+
+- Nama Proyek tersimpan di kolom **Produk_Pekerjaan**, jadi tampil di dasbor, pencarian, CSV, dan menu Pekerjaan seperti produk.
+- Jenis jasa ikut tersimpan di kolom **Jenis_TKDN** sebagai `TKDN Jasa Industri` atau `TKDN Jasa Lainnya`.
+- Isian yang tidak berlaku dikosongkan saat jenis diganti, sehingga tidak ikut tersimpan.
+- Pengaturan ada di `apps/theme/input-proyek.js`. Berkas `index.html` dan `Code.gs` monitoring tidak diubah untuk fitur ini.

@@ -7,7 +7,9 @@
    Code.gs dan index.html bisa diganti dengan versi terbaru tanpa diubah. */
 fetch('index.html', { cache: 'no-store' }).then(r => { if (!r.ok) throw new Error(r.status); return r.text(); }).then(html => {
   html = html.replace(/<base target="_top">/, '').replace(/<head>/, '<head><script src="../config.js"><\/script><script src="../gas-shim.js"><\/script>')
-    .replace(/<\/head>/, '<link rel="stylesheet" href="../theme/monitoring.css"><script src="../theme/monitoring.js"><\/script><script src="../theme/rentang.js"><\/script></head>');
+    .replace(/<\/head>/, '<link rel="stylesheet" href="../theme/monitoring.css"><script src="../theme/monitoring.js"><\/script><script src="../theme/rentang.js"><\/script><script src="../theme/input-proyek.js"><\/script></head>')
+    /* diagram proporsi: kategori Jasa Lainnya (hanya bila teks aslinya ditemukan) */
+    .replace('"TKDN Jasa Industri": 0,', '"TKDN Jasa Industri": 0, "TKDN Jasa Lainnya": 0,').replace('"TKDN Jasa Industri": "#FFB64D",', '"TKDN Jasa Industri": "#FFB64D", "TKDN Jasa Lainnya": "#f0c36a",');
   document.open(); document.write(html); document.close();
 }).catch(e => { document.body.textContent = 'Monitoring gagal dimuat (' + e.message + '). Jalankan lewat Jalankan-Portal.bat.'; });
 </script>
